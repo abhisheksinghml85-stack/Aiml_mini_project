@@ -146,7 +146,7 @@ def get_plan(student_id: int, plan_id: str, path=None) -> dict | None:
 
 def list_plans(student_id: int, subject_code: str | None = None, path=None) -> list[dict]:
     with connection(path) as conn:
-        sql = "SELECT p.plan_id,p.subject_code,p.created_at,p.budget_minutes,COUNT(i.topic_id) AS blocks,SUM(CASE WHEN i.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN i.status='completed' THEN i.actual_minutes ELSE 0 END) AS actual_minutes FROM StudyPlans p LEFT JOIN PlanItems i USING(plan_id) WHERE p.student_id=?"
+        sql = "SELECT p.plan_id,p.subject_code,p.created_at,p.budget_minutes,COUNT(i.topic_id) AS blocks,SUM(CASE WHEN i.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN i.status='completed' THEN COALESCE(i.actual_minutes,0) ELSE 0 END) AS actual_minutes FROM StudyPlans p LEFT JOIN PlanItems i USING(plan_id) WHERE p.student_id=?"
         args: list = [student_id]
         if subject_code:
             sql += " AND p.subject_code=?"
@@ -164,9 +164,8 @@ def _owned_item(conn, student_id: int, plan_id: str, topic_id: str):
 
 def start_session(student_id: int, plan_id: str, topic_id: str, path=None) -> None:
     with connection(path) as conn:
-        item = _owned_item(conn, student_id, plan_id, topic_id)
-        if item["status"] == "planned":
-            conn.execute("UPDATE PlanItems SET status='in_progress',started_at=? WHERE plan_id=? AND topic_id=?", (now_utc(), plan_id, topic_id))
+        _owned_item(conn, student_id, plan_id, topic_id)
+        conn.execute("UPDATE PlanItems SET status='in_progress',started_at=? WHERE plan_id=? AND topic_id=? AND status='planned'", (now_utc(), plan_id, topic_id))
 
 
 def complete_session(student_id: int, plan_id: str, topic_id: str, actual_minutes: int, confidence_after: int | None = None, path=None) -> bool:
@@ -181,6 +180,24 @@ def complete_session(student_id: int, plan_id: str, topic_id: str, actual_minute
         timestamp = now_utc()
         conn.execute("UPDATE PlanItems SET status='completed',actual_minutes=?,confidence_after=?,started_at=COALESCE(started_at,?),completed_at=? WHERE plan_id=? AND topic_id=?", (actual_minutes, confidence_after, timestamp, timestamp, plan_id, topic_id))
         return True
+
+
+def set_topic_completion(student_id: int, plan_id: str, topic_id: str, completed: bool, path=None) -> None:
+    """Record or undo a topic checkmark without estimating study time."""
+    with connection(path) as conn:
+        _owned_item(conn, student_id, plan_id, topic_id)
+        if completed:
+            conn.execute(
+                "UPDATE PlanItems SET status='completed',completed_at=? WHERE plan_id=? AND topic_id=? AND status!='completed'",
+                (now_utc(), plan_id, topic_id),
+            )
+        else:
+            conn.execute(
+                """UPDATE PlanItems SET status=CASE WHEN started_at IS NULL THEN 'planned' ELSE 'in_progress' END,
+                   completed_at=NULL,actual_minutes=NULL,confidence_after=NULL
+                   WHERE plan_id=? AND topic_id=? AND status='completed'""",
+                (plan_id, topic_id),
+            )
 
 
 def activity(student_id: int, subject_code: str | None = None, path=None) -> list[dict]:

@@ -2,23 +2,23 @@
 
 **A simple, explainable study assistant for DBMS, Operating Systems, Computer Networks and Machine Learning.**
 
-Choose a subject, search and select topics, enter a confidence rating and the time you have. Add a PDF if you have one. The app creates an ordered study schedule and short notes suited to each allocated block. Built-in notes work without a PDF or an external AI API.
+On the StudyDesk dashboard, choose a subject, select topics, and enter the time you have in minutes or hours. Select **Start Study** to open your first topic with a live countdown and notes sized to its study block. Tick **Mark topic complete** to add it to Progress. You can add a PDF from Quick Access or use the built-in notes offline.
 
 ## What's new in 2.1
 
-- A dark navy interface, mint and violet accents, stronger contrast, clear cards and a more spacious notes reader.
+- A StudyDesk dashboard with a navy sidebar, pastel subject cards and quick access to notes and PDFs.
 - Expanded topic material: explanations, worked examples with steps, common mistakes, answered practice questions, formulas where useful, and a final recap.
 - Three note-depth options: **Match my time**, **Quick revision**, and **More detailed**.
-- A word count and labelled reading-time estimate, plus plan-completion progress and navigation to the next unfinished topic.
+- A live topic countdown, a completion checkbox, and a Progress page listing completed topics.
 - Complete HTML and Markdown exports. The HTML pack uses a dark screen theme and a light print theme for saving as PDF.
 
 ### Update your existing copy
 
 1. Stop the running app with **Ctrl+C** in its terminal window.
-2. Extract the new ZIP into a temporary folder. Copy the **contents of its `smartstudy_ai` folder** into your existing project folder, replacing matching files. Include the `.streamlit` folder so the new dark theme is applied.
+2. Extract the new ZIP into a temporary folder. Copy the **contents of its `smartstudy_ai` folder** into your existing project folder, replacing matching files. Include `.streamlit` and `ui` for the dashboard theme and styles.
 3. Keep your existing **`var` folder** (saved study history) and **`.venv` folder** (installed environment). The release ZIP does not contain either folder.
-4. Double-click `run_windows.bat` again, then refresh the browser. If an older theme was manually selected, open Streamlit's top-right menu → Settings → Theme and choose the custom app theme.
-5. Create a new plan to see expanded notes. For an older plan, use **Adjust inputs → Build my study plan**. Older plans retain their original notes and session history.
+4. Double-click `run_windows.bat` again, then refresh the browser.
+5. Create a new plan to see expanded notes. For an older plan, open **Study Plan → Adjust inputs → Start Study**. Older plans retain their original notes and session history.
 
 If you prefer a fresh copy, extract and run it in a new folder; that copy starts with empty history. You can keep the old folder as a backup.
 
@@ -79,10 +79,9 @@ Internet is needed for the first dependency installation. The installed app, bui
 - Time-sized notes with explanations, complete worked examples, common mistakes, answered practice and recaps. Choose additional detail explicitly when needed.
 - Optional PDF sentence retrieval using scikit-learn TF-IDF and cosine similarity.
 - Page citations for PDF excerpts, with a clear distinction between uploaded excerpts and built-in support.
-- Saved plan snapshots, session start/completion, actual minutes and optional confidence after studying.
+- Saved study sessions, with one checkbox per topic to record or undo completion.
 - Profile and subject separation; history survives an application restart.
 - Downloadable offline HTML study packs and Markdown notes. HTML packs can be printed to PDF in the browser.
-- An in-app Project guide with a presentation explanation and Hinglish viva answers.
 
 ## The five inputs
 
@@ -90,8 +89,8 @@ Internet is needed for the first dependency installation. The installed app, bui
 | --- | --- |
 | Subject | DBMS, OS, CN or ML |
 | Topics | One or more searchable catalogue topics |
-| Confidence | Self-reported familiarity from 1 to 5; not a test score |
-| Available minutes | The maximum total time allocated to study blocks |
+| Confidence | Optional familiarity rating from 1 to 5 in **Study options**, defaulting to 3 |
+| Study time | The maximum time for study blocks, entered in minutes or hours |
 | Optional PDF | The learner's text-based subject notes; not required |
 
 The original synopsis is reference material. This implementation follows the revised confidence-first mini-project scope. It does not require quiz marks, fabricate missing scores, or claim that the new PDF feature was part of the original approved synopsis. The original quiz-score formula is not applied when there are no quiz scores.
@@ -155,7 +154,7 @@ The app creates its own database at `var/smartstudy.sqlite3` on first launch. It
 
 `smartstudy/db.py` contains an additive, numbered schema migration. Catalogue records are upserted; saved plans and session history are not reset during startup. SQL is parameterized, writes are transactional, and composite foreign keys prevent a plan item from referencing another subject's topic.
 
-The core tables are Students, Subjects, Topics, StudyPlans and PlanItems, plus SchemaMigrations. Each plan stores its original inputs and note content. Actual study minutes count only after the learner explicitly records completion. Repeated completion does not count a session twice.
+The core tables are Students, Subjects, Topics, StudyPlans and PlanItems, plus SchemaMigrations. Each plan stores its original inputs and note content. Progress lists each completed topic once per profile. If a topic is completed in more than one saved session, clearing one checkmark leaves it in Progress until all of its checkmarks are cleared.
 
 Profiles are local convenience profiles, not secure user accounts. The prototype does not implement authentication or production access control. Do not deploy it publicly with private student information.
 
@@ -166,6 +165,7 @@ For a separate test database, set `SMARTSTUDY_DB_PATH` before launching. Do not 
 | File or folder | Purpose |
 | --- | --- |
 | `app.py` | Streamlit pages and interactions |
+| `ui/dashboard.css` | Dashboard styling and responsive layout |
 | `smartstudy/catalog.py` | Catalogue validation and search |
 | `smartstudy/planner.py` | Prerequisite graph, priority and time allocation |
 | `smartstudy/notes.py` | PDF extraction, TF-IDF retrieval and time-sized notes |
