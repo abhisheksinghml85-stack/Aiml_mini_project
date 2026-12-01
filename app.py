@@ -17,7 +17,7 @@ from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_te
 from werkzeug.serving import make_server
 
 from smartstudy import db
-from smartstudy.catalog import load_catalog, search_topics
+from smartstudy.catalog import load_catalog, related_topics, search_topics
 from smartstudy.exports import plan_to_html, plan_to_markdown
 from smartstudy.notes import MAX_PDF_BYTES, build_notes, extract_pdf, practice_set
 from smartstudy.planner import MAX_STUDY_MINUTES, build_plan
@@ -168,12 +168,15 @@ def create_app(database_path=None) -> Flask:
                 topics, selected, confidence, minutes,
                 rapid_review=minutes <= RAPID_REVIEW_MINUTES, cover_full_material=True,
             )
-            if not any(not block["is_prerequisite"] for block in plan["items"]):
-                plan = build_plan(topics, selected, confidence, minutes, rapid_review=True, cover_full_material=True)
             document = extract_pdf(upload.read(MAX_PDF_BYTES + 1), upload.filename) if upload else None
             topic_by_id = {topic["id"]: topic for topic in topics}
+            selected_ids = set(selected)
             for block in plan["items"]:
-                block["notes"] = build_notes(topic_by_id[block["topic_id"]], block["minutes"], block["confidence"], document)
+                topic = topic_by_id[block["topic_id"]]
+                block["notes"] = build_notes(
+                    topic, block["minutes"], block["confidence"], document,
+                    related=related_topics(topics, topic, selected_ids) if not block["is_prerequisite"] else None,
+                )
             plan.update(
                 selected_ids=selected, confidence_inputs=confidence, known_prerequisites=False,
                 note_depth="auto", time_value=time_value, time_unit=time_unit,

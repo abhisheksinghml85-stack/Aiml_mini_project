@@ -105,3 +105,19 @@ def search_topics(topics: list[dict], query: str = "", unit: str = "All units") 
             continue
         found.append((rank, topic))
     return [topic for _, topic in sorted(found, key=lambda match: match[0])]
+
+
+def related_topics(topics: list[dict], target: dict, selected_ids: set[str]) -> list[dict]:
+    """Prioritize foundations, then direct applications and topics in the same unit."""
+    prerequisites = target.get("prerequisites", [])
+    target_id = target["id"]
+    candidates = [topic for topic in topics if topic["id"] not in selected_ids and topic["id"] != target_id]
+    positions = {key: index for index, key in enumerate(prerequisites)}
+    foundations = sorted(
+        (topic for topic in candidates if topic["id"] in positions),
+        key=lambda topic: positions[topic["id"]],
+    )
+    applications = [topic for topic in candidates if target_id in topic.get("prerequisites", [])]
+    included = {topic["id"] for topic in [*foundations, *applications]}
+    same_unit = [topic for topic in candidates if topic["unit"] == target["unit"] and topic["id"] not in included]
+    return foundations + applications + same_unit

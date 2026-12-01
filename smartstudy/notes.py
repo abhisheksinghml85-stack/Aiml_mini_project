@@ -22,6 +22,7 @@ MAX_TEXT_CHARACTERS = 500_000
 MAX_PAGE_TEXT_CHARACTERS = 30_000
 MAX_PAGE_CONTENT_BYTES = 3_000_000
 MAX_SENTENCES = 5000
+RELATED_NOTE_THRESHOLDS = (25, 40, 60, 90, 120)
 
 
 def _clean_text(text: str) -> str:
@@ -234,6 +235,8 @@ def _content_words(notes: dict) -> int:
     texts.extend(notes.get("recap", []))
     for formula in notes.get("formulas", []):
         texts.extend([formula["label"], formula["expression"], formula["explanation"]])
+    for section in notes.get("related_notes", []):
+        texts.extend([section["name"], section["summary"], *section["key_points"], section["example"]])
     return sum(_word_count(text) for text in texts)
 
 
@@ -263,6 +266,8 @@ def build_notes(
     confidence: int | None,
     pdf_document: dict | None = None,
     detail_level: str = "auto",
+    *,
+    related: list[dict] | None = None,
 ) -> dict:
     """Create a complete, time-aware study pack from authored material.
 
@@ -302,10 +307,18 @@ def build_notes(
     detailed = detail_level == "detailed" or (detail_level == "auto" and minutes >= FULL_MATERIAL_MINUTES)
     essentials = detail_level == "auto" and minutes <= 4
     tier = "detailed" if detailed else "quick" if detail_level == "quick" or minutes <= 7 else "focused" if minutes < 20 else "full"
-    caps = {"quick": 250, "focused": 450, "full": 650, "detailed": None}
+    caps = {
+        "quick": 250 if detail_level == "quick" else 225 + (minutes - 5) * 12,
+        "focused": min(450, 315 + (minutes - 8) * 13),
+        "full": min(650, 465 + (minutes - 20) * 16),
+        "detailed": None,
+    }
     cap = 70 + minutes * 30 if essentials else caps[tier]
     point_limit = {"quick": 4, "focused": 6, "full": 8, "detailed": len(builtin_points) + 8}[tier]
-    explanation_limit = {"quick": 1, "focused": 2, "full": len(explanations), "detailed": len(explanations)}[tier]
+    explanation_limit = {
+        "quick": 1, "focused": 1 if minutes < 12 else 2,
+        "full": len(explanations), "detailed": len(explanations),
+    }[tier]
     practice_limit = {"quick": 1, "focused": 2, "full": len(practice), "detailed": len(practice)}[tier]
     note_level = {"quick": "Quick revision", "focused": "Focused study notes", "full": "Fuller study notes", "detailed": "More detailed notes"}[tier]
     notes = {
@@ -423,6 +436,19 @@ def build_notes(
     elif cap is not None and _content_words(notes) > cap:
         notice += " A complete explanation or worked example was retained rather than cut short, so this pack exceeds the usual length for this setting."
     notes["notice"] = notice
+    supporting = []
+    if detail_level == "auto" and related:
+        supporting = [(other, threshold) for other, threshold in zip(related, RELATED_NOTE_THRESHOLDS) if minutes >= threshold]
+    if supporting:
+        notes["related_notes"] = [
+            {
+                "name": other["name"],
+                "summary": other["summary"],
+                "key_points": other["key_points"][:2],
+                "example": other["example"] if minutes >= threshold + 20 else "",
+            }
+            for other, threshold in supporting
+        ]
     notes["word_count"] = _content_words(notes)
     notes["estimated_reading_minutes"] = max(1, (notes["word_count"] + 179) // 180)
     notes["reading_estimate_note"] = "Reading estimate uses 180 words per minute and includes answers. Working through examples, formulas and recall can take longer."
@@ -432,4 +458,9 @@ def build_notes(
         "built_in_explanations": len(notes["explanations"]),
     }
     notes["practice_set"] = practice_set(notes, topic)
+    for other, threshold in supporting:
+        if minutes >= threshold + 15:
+            notes["practice_set"].append({
+                "question": other["check_question"], "answer": other["check_answer"], "topic": other["name"],
+            })
     return notes

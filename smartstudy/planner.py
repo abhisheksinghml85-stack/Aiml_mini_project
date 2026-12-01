@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 MAX_STUDY_MINUTES = 1440
 FULL_MATERIAL_MINUTES = 40
+EXTENDED_MATERIAL_MINUTES = 120
 
 
 def _positive_integer(value: object, label: str, maximum: int | None = None) -> int:
@@ -133,6 +134,24 @@ def build_plan(
         for key in selected:
             required.update(ancestors[key])
 
+    minimum = {
+        key: min(1 if rapid_review or (cover_full_material and key in selected) else 5 if key in selected else 3, by_id[key]["full_minutes"])
+        for key in required
+    }
+    desired: dict[str, int] = {}
+    for key in required:
+        full = by_id[key]["full_minutes"]
+        factor = (1.15 - 0.10 * (confidence[key] - 1)) if key in selected else 0.50
+        desired[key] = max(minimum[key], math.ceil(full * factor))
+        if cover_full_material and key in selected:
+            desired[key] = max(desired[key], full, EXTENDED_MATERIAL_MINUTES)
+
+    background_in_notes = cover_full_material and required != selected and budget < sum(desired.values())
+    if background_in_notes:
+        # Add separate prerequisite blocks only once they can fit alongside
+        # the full selected-topic blocks. More time cannot shorten a target.
+        required = selected
+
     # Preserve the dependency order between selected topics in rapid reviews too.
     dependencies = {key: ancestors[key] & required for key in required}
     priorities: dict[str, float] = {}
@@ -157,18 +176,6 @@ def build_plan(
         key = min(ready, key=rank)
         ordered.append(key)
         remaining_ids.remove(key)
-
-    minimum = {
-        key: min(1 if rapid_review else 5 if key in selected else 3, by_id[key]["full_minutes"])
-        for key in required
-    }
-    desired: dict[str, int] = {}
-    for key in required:
-        full = by_id[key]["full_minutes"]
-        factor = (1.15 - 0.10 * (confidence[key] - 1)) if key in selected else 0.50
-        desired[key] = max(minimum[key], math.ceil(full * factor))
-        if cover_full_material and key in selected:
-            desired[key] = max(desired[key], full, FULL_MATERIAL_MINUTES)
 
     allocated: dict[str, int] = {}
     remaining_minutes = budget
@@ -261,6 +268,8 @@ def build_plan(
     ]
     if rapid_review:
         assumptions.append("This quick review uses the available time for selected topics and skips unselected refreshers.")
+    elif background_in_notes:
+        assumptions.append("Selected topics get the available study time first. Longer blocks add related material within the notes.")
     elif known_prerequisites:
         assumptions.append("You marked unselected prerequisites as already familiar. They are not allocated study time.")
     else:

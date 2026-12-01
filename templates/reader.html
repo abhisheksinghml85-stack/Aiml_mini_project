@@ -39,6 +39,15 @@
   {% elif notes.example %}<h2>Example</h2><p>{{ notes.example }}</p>{% endif %}
   {% if notes.formulas %}<h2>Formulas and rules</h2>{% for formula in notes.formulas %}<h3>{{ formula.label }}</h3><pre><code>{{ formula.expression }}</code></pre><p>{{ formula.explanation }}</p>{% endfor %}{% endif %}
   {% if notes.common_mistakes %}<h2>Common mistakes</h2><ul>{% for item in notes.common_mistakes %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  {% if notes.related_notes %}
+  <h2>Related concepts</h2>
+  {% for item in notes.related_notes %}
+  <h3>{{ item.name }}</h3>
+  <p>{{ item.summary }}</p>
+  <ul>{% for point in item.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+  {% if item.example %}<p><strong>Example</strong> {{ item.example }}</p>{% endif %}
+  {% endfor %}
+  {% endif %}
   {% if notes.recap %}<h2>Final recap</h2><ul>{% for item in notes.recap %}<li>{{ item }}</li>{% endfor %}</ul>
   {% elif notes.remember %}<p class="answer">{{ notes.remember }}</p>{% endif %}
   {% if plan and plan.pdf_name and notes.get('source') == 'Built-in notes' %}<p class="muted">No matching PDF excerpt for this topic.</p>{% endif %}
@@ -47,7 +56,7 @@
 <section class="panel section-gap practice-set" aria-labelledby="practice-title">
   <h2 id="practice-title">Practice Set</h2>
   <ol class="practice-questions">
-    {% for item in notes.practice_set %}<li>{{ item.question }}</li>{% endfor %}
+    {% for item in notes.practice_set %}<li>{% if item.topic %}<strong>{{ item.topic }}</strong><br>{% endif %}{{ item.question }}</li>{% endfor %}
   </ol>
   <details class="practice-answers">
     <summary>Answers</summary>

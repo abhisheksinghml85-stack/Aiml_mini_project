@@ -99,8 +99,8 @@ The countdown starts when the timed reader opens and keeps the same deadline aft
 | 1–4 minutes | Definition and essential points |
 | 5–7 minutes | A short revision pack with an example where available |
 | 8–19 minutes | More explanation and practice |
-| 20–39 minutes | Fuller notes, examples and exercises where available |
-| 40 minutes or more | All available authored material for that topic |
+| 20–39 minutes | Fuller notes, with related concepts from 25 minutes |
+| 40–120 minutes | Full topic notes, plus progressively more related concepts, examples and practice |
 
 Open **Subjects** for the full catalogue notes before creating a plan.
 
@@ -129,7 +129,7 @@ difficulty = (configured_difficulty - 1) / 4
 priority = 0.75 × need + 0.25 × difficulty
 ```
 
-The dashboard supplies a neutral confidence value of 3 to the planner. Prerequisites inherit the urgency of their selected dependents. The planner tries to fit complete topic and prerequisite groups. For sessions up to seven minutes, or when the prerequisite groups leave no room for a selected topic, the planner uses a quick review of the selected topics.
+The dashboard supplies a neutral confidence value of 3 to the planner. The planner gives selected topics their study time first. Longer blocks include related material from the catalogue. Separate prerequisite blocks are added when the budget can fit them alongside the selected topics' extended blocks.
 
 Spare minutes are distributed toward configured duration targets, with more emphasis on the selected topics. The total allocation stays within the chosen session time. Topics that do not fit appear under For later in the saved plan.
 

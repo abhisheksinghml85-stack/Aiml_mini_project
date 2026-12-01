@@ -188,6 +188,24 @@ class StudyDeskTests(TestCase):
         self.assertEqual(long_block["notes"]["explanations"], self.bcnf["explanations"])
         self.assertEqual(long_block["notes"]["practice_questions"], self.bcnf["practice_questions"])
 
+    def test_same_topic_gains_notes_and_practice_as_session_time_increases(self):
+        previous_words = 0
+        previous_questions = 0
+        for duration in (5, 10, 15, 20, 30, 60, 120):
+            with self.subTest(minutes=duration):
+                plan = self.load_plan(self.submit_plan(time_value=str(duration)))
+                block = next(item for item in plan["items"] if item["topic_id"] == self.bcnf["id"])
+                self.assertEqual(block["minutes"], duration)
+                notes = block["notes"]
+                self.assertGreater(notes["word_count"], previous_words)
+                self.assertGreaterEqual(len(notes["practice_set"]), previous_questions)
+                previous_words = notes["word_count"]
+                previous_questions = len(notes["practice_set"])
+        self.assertGreater(previous_questions, 2)
+        page = self.client.get(f'/plans/{plan["plan_id"]}/notes/{self.bcnf["id"]}')
+        self.assertIn(b"Related concepts", page.data)
+        self.assertIn(b"Related concepts", self.client.get(f'/plans/{plan["plan_id"]}/export/md').data)
+
     def test_pdf_upload_renders_source_and_original_page(self):
         sentence = "BCNF requires every determinant in a nontrivial functional dependency to be a superkey."
         plan = self.load_plan(self.submit_plan(time_value="6", upload=(BytesIO(pdf_bytes(sentence)), "class-notes.pdf")))

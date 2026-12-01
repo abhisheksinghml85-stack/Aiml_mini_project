@@ -65,6 +65,13 @@ def _markdown_notes(notes: dict) -> list[str]:
     if notes.get("common_mistakes"):
         lines.extend(["", "### Common mistakes", ""])
         lines.extend(f"- {_md(value)}" for value in notes["common_mistakes"])
+    if notes.get("related_notes"):
+        lines.extend(["", "### Related concepts"])
+        for item in notes["related_notes"]:
+            lines.extend(["", f"#### {_md(item['name'])}", "", _md(item["summary"]), ""])
+            lines.extend(f"- {_md(point)}" for point in item["key_points"])
+            if item["example"]:
+                lines.extend(["", _md(item["example"])])
     if notes.get("recap"):
         lines.extend(["", "### Final recap", ""])
         lines.extend(f"- {_md(value)}" for value in notes["recap"])
@@ -138,6 +145,13 @@ def _html_notes(notes: dict) -> str:
         chunks.append(f"<h3>{_h(formula.get('label', 'Formula'))}</h3><pre class='formula'><code>{expression}</code></pre><p>{_h(formula.get('explanation', ''))}</p>")
     if notes.get("common_mistakes"):
         chunks.append("<h3>Common mistakes</h3><ul>" + "".join(f"<li>{_h(value)}</li>" for value in notes["common_mistakes"]) + "</ul>")
+    if notes.get("related_notes"):
+        chunks.append("<h3>Related concepts</h3>")
+        for item in notes["related_notes"]:
+            chunks.append(f"<h4>{_h(item['name'])}</h4><p>{_h(item['summary'])}</p>")
+            chunks.append("<ul>" + "".join(f"<li>{_h(point)}</li>" for point in item["key_points"]) + "</ul>")
+            if item["example"]:
+                chunks.append(f"<p>{_h(item['example'])}</p>")
     if notes.get("recap"):
         chunks.append("<h3>Final recap</h3><ul>" + "".join(f"<li>{_h(value)}</li>" for value in notes["recap"]) + "</ul>")
     if notes.get("remember"):
