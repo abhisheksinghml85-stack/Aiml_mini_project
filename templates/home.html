@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="welcome">
+  <div>
+    <h1>Hi, {{ g.profile.display_name }} <span aria-hidden="true">👋</span></h1>
+    <p>Stay consistent, keep learning!</p>
+  </div>
+  <span class="today">{{ icon('calendar', 18) }} {{ today }}</span>
+</header>
+
+<section class="study-banner" aria-label="Plan, study, revise and practice">
+  <div class="study-steps" aria-hidden="true">
+    <span>Plan</span>{{ icon('chevron', 19) }}<span>Study</span>{{ icon('chevron', 19) }}<span>Revise</span>{{ icon('chevron', 19) }}<span>Practice</span>
+  </div>
+</section>
+
+<section class="subject-grid" aria-label="Browse subjects">
+  {% for course in subjects %}
+  {% set code = course.subject_code %}
+  <a class="subject-card subject-{{ code|lower }}" href="{{ url_for('library', subject=code) }}">
+    <span class="subject-icon">{{ icon({'DBMS':'laptop','OS':'screen','CN':'network','ML':'chart'}.get(code, 'book'), 30) }}</span>
+    <span class="subject-text"><strong>{{ code }}</strong><small>{{ course.topic_count }} Topics</small></span>
+    {{ icon('chevron', 16) }}
+  </a>
+  {% endfor %}
+</section>
+
+<div class="desk-grid">
+  <section class="panel session-panel" aria-labelledby="session-title">
+    <h2 id="session-title">{{ icon('target', 26) }} Create Study Session</h2>
+    <p class="panel-intro">Select subject, topics and time to start focused study.</p>
+    {% if error %}<p class="alert alert-error" role="alert">{{ error }}{% if draft.pdf_open %} Please select your PDF again.{% endif %}</p>{% endif %}
+    <form action="{{ url_for('create_plan') }}" method="post" enctype="multipart/form-data" id="study-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <input type="hidden" name="request_key" value="{{ request_key }}">
+      <div class="session-fields">
+        <div class="field">
+          <label for="subject">Subject</label>
+          <select id="subject" name="subject">
+            {% for course in subjects %}<option value="{{ course.subject_code }}" {% if subject == course.subject_code %}selected{% endif %}>{{ course.subject_code }} - {{ course.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="topic-control">
+          <span id="topic-label" class="label">Topic(s)</span>
+          <details class="topic-picker" id="topic-picker">
+            <summary id="topic-summary" aria-labelledby="topic-label topic-summary-label"><span id="topic-summary-label">Select topics…</span>{{ icon('down', 16) }}</summary>
+            <div class="topic-popup">
+              <input id="topic-search" type="search" aria-label="Search topics" placeholder="Search topics or abbreviations">
+              <div id="topic-options" class="topic-options"></div>
+              <p class="muted" id="topic-feedback" role="status"></p>
+              <button class="button secondary small" id="close-topics" type="button">Done</button>
+            </div>
+          </details>
+          <noscript>Topic selection requires JavaScript.</noscript>
+        </div>
+        {% set hours = draft.get('time_unit') == 'hours' %}
+        <div class="field">
+          <label for="study-time">Study Time</label>
+          <div class="time-fields">
+            <input type="number" id="study-time" name="time_value" value="{{ draft.get('time_value', draft.get('budget_minutes', 45)) }}" min="{{ '0.01' if hours else 1 }}" max="{{ max_hours if hours else max_study }}" step="{{ 'any' if hours else 1 }}" data-max-minutes="{{ max_study }}" required>
+            <select id="time-unit" name="time_unit" aria-label="Study time unit">
+              <option value="minutes" {% if not hours %}selected{% endif %}>Minutes</option>
+              <option value="hours" {% if hours %}selected{% endif %}>Hours</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div id="selected-topics" hidden></div>
+      <div class="session-actions">
+        <button type="submit" class="button primary" id="start-study" disabled>{{ icon('play', 20) }} <span>Start Study</span></button>
+      </div>
+      <div id="study-material" class="study-material" {% if not draft.get('pdf_open') and not draft.get('pdf_name') %}hidden{% endif %}>
+        <div class="field" id="pdf">
+          <label for="study-pdf">Study Material (PDF)</label>
+          <input type="file" name="pdf" id="study-pdf" accept=".pdf,application/pdf" aria-describedby="pdf-info">
+        </div>
+        <p class="muted" id="pdf-info">Optional. Upload a text-based PDF up to 20 MB for cited excerpts.</p>
+        {% if draft.get('pdf_name') %}<p class="muted">Reattach {{ draft.pdf_name }} to use it in the new plan.</p>{% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="panel quick-panel" aria-labelledby="quick-title">
+    <h2 id="quick-title">{{ icon('notes', 25) }} Quick Access</h2>
+    <a class="quick-link" href="{{ url_for('notes_history') }}">{{ icon('file', 22) }} <span>My Notes</span>{{ icon('chevron', 15) }}</a>
+    <a class="quick-link" href="#pdf" id="open-pdf"><span class="pdf-mark" aria-hidden="true">PDF</span><span>Study Material (PDF)</span>{{ icon('chevron', 15) }}</a>
+    <a class="quick-link" href="{{ url_for('important') }}">{{ icon('bookmark', 22) }} <span>Important Topics</span>{{ icon('chevron', 15) }}</a>
+  </section>
+</div>
+
+<script type="application/json" id="study-data">{{ {'options': options, 'selected': draft.get('selected_ids', [])}|tojson }}</script>
+{% endblock %}

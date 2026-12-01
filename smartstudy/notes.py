@@ -245,8 +245,8 @@ def build_notes(
 ) -> dict:
     """Create a complete, time-aware study pack from authored material.
 
-    Auto aims for 150–250 words at 1–7 minutes, 300–450 at 8–19 minutes,
-    and 450–650 at 20+ minutes when the catalogue contains enough material.
+    Auto selects essentials at 1–4 minutes, up to about 250 words at 5–7
+    minutes, 450 at 8–19 minutes, and 650 at 20+ minutes.
     Complete explanations/examples are preserved rather than cut mid-sentence.
     Explicit detailed mode includes all provided support, regardless of time.
     PDF excerpts retain their own source and page; support remains built-in.
@@ -278,9 +278,10 @@ def build_notes(
         worked = {}
 
     detailed = detail_level == "detailed"
+    essentials = detail_level == "auto" and minutes <= 4
     tier = "detailed" if detailed else "quick" if detail_level == "quick" or minutes <= 7 else "focused" if minutes < 20 else "full"
     caps = {"quick": 250, "focused": 450, "full": 650, "detailed": None}
-    cap = caps[tier]
+    cap = 70 + minutes * 30 if essentials else caps[tier]
     point_limit = {"quick": 4, "focused": 6, "full": 8, "detailed": len(builtin_points) + 8}[tier]
     explanation_limit = {"quick": 1, "focused": 2, "full": len(explanations), "detailed": len(explanations)}[tier]
     practice_limit = {"quick": 1, "focused": 2, "full": len(practice), "detailed": len(practice)}[tier]
@@ -295,6 +296,8 @@ def build_notes(
         "note_level": note_level, "detail_level": detail_level, "content_version": 3,
         "reading_words_per_minute": 180,
     }
+    if essentials:
+        notes.update(note_level="Essentials", worked_example={}, example="")
 
     def add(field: str, value: object, required: bool = False) -> bool:
         notes[field].append(value)
@@ -303,11 +306,11 @@ def build_notes(
             return False
         return True
 
-    if explanations:
+    if explanations and not essentials:
         add("explanations", explanations[0], required=True)
     pdf_points = []
     if pdf_document is not None:
-        pdf_limit = 8 if detailed else 2 if tier == "quick" else 4 if tier == "focused" else 6
+        pdf_limit = 1 if essentials else 8 if detailed else 2 if tier == "quick" else 4 if tier == "focused" else 6
         pdf_points = _retrieve(topic, pdf_document, pdf_limit, 600 if detailed else 350)
         if pdf_points:
             # Keep at least one relevant cited excerpt when a PDF genuinely matched.
@@ -320,7 +323,14 @@ def build_notes(
         {"text": point, "page": None, "source": "Built-in notes"}
         for point in builtin_points if _normalized(point) not in seen
     ]
-    if detailed:
+    if essentials:
+        for point in original_points[:min(3, minutes + 1)]:
+            add("bullets", point, required=not notes["bullets"])
+        if minutes >= 3:
+            notes["example"] = _plain(topic.get("example"))
+            if _content_words(notes) > cap:
+                notes["example"] = ""
+    elif detailed:
         for point in [*original_points, *pdf_points[1:]]:
             if _normalized(point["text"]) not in seen:
                 add("bullets", point)
@@ -364,11 +374,11 @@ def build_notes(
     if not notes["practice_questions"]:
         question, answer = _plain(topic.get("check_question")), _plain(topic.get("check_answer"))
         notes["check_question"], notes["check_answer"] = question, answer
-        if cap is not None and _content_words(notes) > cap and explanations:
+        if cap is not None and _content_words(notes) > cap and (explanations or essentials):
             notes["check_question"], notes["check_answer"] = "", ""
     if not notes["common_mistakes"] and not notes["recap"]:
         notes["remember"] = _plain(topic.get("remember"))
-        if cap is not None and _content_words(notes) > cap and explanations:
+        if cap is not None and _content_words(notes) > cap and (explanations or essentials):
             notes["remember"] = ""
 
     if pdf_document is None:

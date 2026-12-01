@@ -18,7 +18,7 @@ Outputs: study sequence, har topic ka allocated time, useful notes with explanat
 
 ### 3 Technology
 
-Frontend Streamlit mein hai. Processing Python mein hai. SQLite catalogue aur study history store karta hai. pypdf PDF text read karta hai. scikit-learn ka TF-IDF aur cosine similarity PDF se topic-relevant sentences choose karte hain.
+Frontend HTML, CSS aur JavaScript mein hai. Flask Python routes handle karta hai. SQLite catalogue, bookmarks aur study history store karta hai. pypdf PDF text read karta hai. scikit-learn ka TF-IDF aur cosine similarity PDF se topic-relevant sentences choose karte hain.
 
 ### 4 Main algorithm
 
@@ -31,7 +31,7 @@ Selected topic ka confidence low ho to uski study need zyada hoti hai. Configure
 3. PDF ke bina plan generate karo. Explain karo ki built-in notes se feature independently kaam karta hai.
 4. Schedule mein order aur minute total dikhao. Short notes open karke definition, concept explanation, worked steps, common mistakes aur practice-answer reveal dikhao. Reading estimate sirf estimate hai; example solve karna extra time le sakta hai.
 5. Ek session start karo. Actual study time explicitly record karke Complete session click karo.
-6. My progress mein saved action dikhao. Explain karo ki ye study effort hai, mastery ka claim nahi.
+6. Study Plan mein saved progress dikhao. Ye study effort record karta hai.
 7. Relevant text PDF ke saath new plan banao. Extracted points ke page numbers dikhao.
 8. Subject switch karke OS/CN/ML topic search dikhao; pehle subject ka plan dusre subject mein nahi dikhna chahiye.
 9. Adjust inputs se More detailed choose karke naya plan banao. Purana plan history mein preserved dikhana. Download study pack open karke complete notes aur Print → Save as PDF dikha sakte ho.
@@ -90,9 +90,9 @@ Match my time mode mein har topic ke allocated minutes se soft word budget choos
 
 Reading estimate words/180 se approximate minutes nikalta hai aur answers bhi count karta hai. Ye measured student reading speed nahi hai. Example solve karna, recall aur practice reading se alag effort hai; isliye scheduled Learn/Practice/Recall parts bhi dikhte hain.
 
-### Dark UI kaise banaya?
+### StudyDesk UI kaise banaya?
 
-Streamlit ke native dark theme configuration se widgets, sidebar aur text ka base colour set hota hai. Scoped CSS se navy surfaces, mint accents, cards, readable notes aur responsive spacing add hoti hai. Charts aur downloaded HTML pack ka theme bhi match karta hai; print version paper ke liye light background use karta hai.
+CSS navy navigation, pastel subject cards, readable notes aur responsive spacing handle karta hai. JavaScript topic search aur confidence controls update karta hai. Downloaded HTML pack browser se PDF mein print kar sakte ho.
 
 ### PDF ka relevant content na mile to?
 
@@ -112,7 +112,7 @@ Profiles, catalogues, original saved plans, notes, session status aur recorded m
 
 ### Testing mein kya check kiya?
 
-Input validation, prerequisite ordering, cycles, budget limits, PDF extraction/relevance/page citations, subject/profile isolation, transactional saving, repeated completion, saved history, and real Streamlit user journeys. Exact test results implementation report mein hain.
+Input validation, prerequisite ordering, cycles, budget limits, PDF extraction aur page citations, subject aur profile filtering, transactional saving, repeated completion, saved history aur web routes test kiye gaye hain.
 
 ## Code ko explain karne ka order
 

@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set endpoint = 'notes_history' if show_notes else 'history' %}
+<header class="page-heading heading-actions">
+  <h1>{{ page_title }}</h1>
+  <a class="button primary" href="{{ url_for('home') }}#session-title">Create study session</a>
+</header>
+<nav class="tabs" aria-label="Filter by subject">
+  <a href="{{ url_for(endpoint) }}"{% if not subject %} aria-current="page"{% endif %}>All subjects</a>
+  {% for course in subjects %}<a href="{{ url_for(endpoint, subject=course.subject_code) }}"{% if course.subject_code == subject %} aria-current="page"{% endif %}>{{ course.subject_code }}</a>{% endfor %}
+</nav>
+{% if not show_notes %}
+<section class="panel" aria-labelledby="progress-heading">
+  <div class="heading-actions progress-heading"><h2 id="progress-heading">Progress</h2><span class="muted">{{ completed_count }} completed</span></div>
+  <ul class="completed-topics">
+    {% for item in completed_topics %}
+    <li><a class="list-row" href="{{ url_for('read_plan', plan_id=item.plan_id, topic_id=item.topic_id) }}">
+      <span class="completed-title">{{ icon('check', 17) }} <strong>{{ item.name }}</strong></span><span>{{ item.subject_code }}</span>
+    </a></li>
+    {% else %}<li class="muted">Tick a topic after studying it to see it here.</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="panel{% if not show_notes %} section-gap{% endif %}">
+  <h2>{{ 'Saved notes' if show_notes else 'Saved plans' }}</h2>
+  {% for plan in plans %}
+  <a class="list-row" href="{{ url_for('read_plan' if show_notes else 'view_plan', plan_id=plan.plan_id) }}">
+    <span><strong>{{ plan.subject_code }} · {{ plan.budget_minutes }}-minute plan</strong><small>{{ plan.created_at|localdate }}</small></span>
+    {{ icon('chevron', 15) }}
+  </a>
+  {% else %}<p class="muted">No saved {{ 'notes' if show_notes else 'plans' }} yet.</p>{% endfor %}
+</section>
+{% endblock %}

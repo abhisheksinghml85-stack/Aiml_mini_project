@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="page-heading"><h1>Settings</h1><p>Manage local study profiles. Each profile has its own plans, bookmarks and progress.</p></header>
+<div class="library-grid">
+  <section class="panel">
+    <h2>Switch profile</h2>
+    <form class="stack-form" method="post">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <label for="profile">Profile
+        <select id="profile" name="profile">{% for profile in g.profiles %}<option value="{{ profile.student_id }}" {% if g.student_id == profile.student_id %}selected{% endif %}>{{ profile.display_name }}</option>{% endfor %}</select>
+      </label>
+      <button class="button primary" name="action" value="switch" type="submit">Switch profile</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Create a profile</h2>
+    <form class="stack-form" method="post">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <label for="display-name">Display name<input id="display-name" name="display_name" maxlength="50" required></label>
+      <button class="button primary" name="action" value="create" type="submit">Create profile</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

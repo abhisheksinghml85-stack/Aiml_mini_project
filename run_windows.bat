@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title SmartStudy AI
+title StudyDesk
 set "SMARTSTUDY_PYTHON="
 set "SMARTSTUDY_NEW_ENV="
 
@@ -59,12 +59,11 @@ if not "%ERRORLEVEL%"=="0" goto marker_error
 
 :launch_app
 echo.
-echo Starting SmartStudy AI at http://localhost:8501
+echo Starting StudyDesk at http://127.0.0.1:8501
 echo Keep this window open while using the app. Press Ctrl+C to stop it.
-echo If the browser does not open, enter http://localhost:8501 yourself.
-echo If Streamlit asks for an optional email address, press Enter to skip it.
+echo If the browser does not open, enter http://127.0.0.1:8501 yourself.
 echo.
-".venv\Scripts\python.exe" -m streamlit run "app.py" --server.address 127.0.0.1 --server.port 8501 --server.headless false --browser.serverAddress localhost --browser.serverPort 8501 --browser.gatherUsageStats false
+".venv\Scripts\python.exe" "app.py" --open-browser
 if not "%ERRORLEVEL%"=="0" goto launch_error
 echo SmartStudy AI has stopped.
 pause

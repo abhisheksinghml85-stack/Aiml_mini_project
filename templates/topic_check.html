@@ -1,0 +1,13 @@
+{% macro topic_check(plan, block, from_plan=false, studying=false) %}
+<form class="topic-check-form" method="post" action="{{ url_for('record_session', plan_id=plan.plan_id, topic_id=block.topic_id) }}"{% if not from_plan %} id="topic-check"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+  {% if from_plan %}<input type="hidden" name="from_plan" value="yes">{% endif %}
+  {% if studying %}<input type="hidden" name="study" value="1">{% endif %}
+  <label class="topic-check">
+    <input type="checkbox" name="completed" value="yes" {% if block.status == 'completed' %}checked{% endif %}{% if from_plan %} aria-label="Completed {{ block.name }}"{% endif %}>
+    {% if not from_plan %}Mark as complete{% endif %}
+  </label>
+  <input type="hidden" name="completed" value="no">
+  <noscript><button class="button secondary small" type="submit">Save</button></noscript>
+</form>
+{% endmacro %}

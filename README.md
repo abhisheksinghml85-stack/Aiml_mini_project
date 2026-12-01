@@ -1,24 +1,23 @@
-# SmartStudy AI
+# StudyDesk · SmartStudy AI
 
 **A simple, explainable study assistant for DBMS, Operating Systems, Computer Networks and Machine Learning.**
 
-Choose a subject, search and select topics, enter a confidence rating and the time you have. Add a PDF if you have one. The app creates an ordered study schedule and short notes suited to each allocated block. Built-in notes work without a PDF or an external AI API.
+Choose a subject, select topics, and enter your study time in minutes or hours. Start Study opens time-sized notes and a live countdown. Tick completed topics to add them to Progress. You can attach a PDF for cited excerpts.
 
-## What's new in 2.1
+## StudyDesk dashboard
 
-- A dark navy interface, mint and violet accents, stronger contrast, clear cards and a more spacious notes reader.
+- A navy sidebar, pastel subject cards, quick access to saved notes and PDF upload, and a topic bookmark list.
 - Expanded topic material: explanations, worked examples with steps, common mistakes, answered practice questions, formulas where useful, and a final recap.
-- Three note-depth options: **Match my time**, **Quick revision**, and **More detailed**.
-- A word count and labelled reading-time estimate, plus plan-completion progress and navigation to the next unfinished topic.
+- Notes sized automatically to the study time, with full notes available in Subjects.
+- A live session countdown and one completion checkbox per topic.
 - Complete HTML and Markdown exports. The HTML pack uses a dark screen theme and a light print theme for saving as PDF.
 
 ### Update your existing copy
 
 1. Stop the running app with **Ctrl+C** in its terminal window.
-2. Extract the new ZIP into a temporary folder. Copy the **contents of its `smartstudy_ai` folder** into your existing project folder, replacing matching files. Include the `.streamlit` folder so the new dark theme is applied.
-3. Keep your existing **`var` folder** (saved study history) and **`.venv` folder** (installed environment). The release ZIP does not contain either folder.
-4. Double-click `run_windows.bat` again, then refresh the browser. If an older theme was manually selected, open Streamlit's top-right menu → Settings → Theme and choose the custom app theme.
-5. Create a new plan to see expanded notes. For an older plan, use **Adjust inputs → Build my study plan**. Older plans retain their original notes and session history.
+2. Update the project files and keep your existing `var` folder. The launchers use the same SQLite database for profiles, plans and study history.
+3. Double-click `run_windows.bat` again. The launcher installs updated dependencies and opens StudyDesk in your browser.
+4. To regenerate an older plan, choose **Adjust inputs**, then **Start Study**. Saved plans retain their original notes and history.
 
 If you prefer a fresh copy, extract and run it in a new folder; that copy starts with empty history. You can keep the old folder as a backup.
 
@@ -30,7 +29,7 @@ If you prefer a fresh copy, extract and run it in a new folder; that copy starts
 
 The launcher creates the project environment, installs the required packages on first use, and starts the app at **http://localhost:8501** with browser auto-open enabled. **The first setup needs internet.** Later launches reuse the installed packages; installation runs again only if `requirements.txt` changes.
 
-Keep the launcher window open while using the app. Press **Ctrl+C** to stop it. If the browser does not open automatically, enter **http://localhost:8501** in your browser after the server starts. If Streamlit asks for an optional email address, press Enter to skip it.
+Keep the launcher window open while using the app. Press **Ctrl+C** to stop it. If the browser does not open automatically, open **http://127.0.0.1:8501** after the server starts.
 
 Python is required. The launcher accepts Python 3.11–3.13 and prefers the tested Python 3.12. It binds the server to your own computer at `127.0.0.1:8501`.
 
@@ -54,7 +53,7 @@ If you prefer a terminal, open one in the extracted project folder and run:
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --server.headless false
+.venv\Scripts\python app.py --open-browser
 ```
 
 If your Python launcher does not recognize `-3.12`, install Python 3.12 or use the equivalent `python` command for your supported Python installation. The tested runtime is Python 3.12.
@@ -64,7 +63,7 @@ If your Python launcher does not recognize `-3.12`, install Python 3.12 or use t
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m streamlit run app.py
+.venv/bin/python app.py
 ```
 
 Internet is needed for the first dependency installation. The installed app, built-in notes, planning and PDF processing work locally. Opening reference links requires internet.
@@ -73,40 +72,36 @@ Internet is needed for the first dependency installation. The installed app, bui
 
 - Four subject catalogues, stored in SQLite and seeded from editable JSON data files.
 - Search by topic name, unit or abbreviation. Select up to twelve topics for one plan.
-- A separate confidence rating from 1 to 5 for each selected topic.
-- A hard study-time budget, with reasons for recommendations and deferred topics.
-- Prerequisite refreshers before dependent topics, unless the learner explicitly marks prerequisite basics as familiar.
-- Time-sized notes with explanations, complete worked examples, common mistakes, answered practice and recaps. Choose additional detail explicitly when needed.
+- A study-time budget in minutes or hours. Fractional hours are rounded to the nearest minute.
+- Prerequisite refreshers in longer plans where time allows. Quick reviews cover the selected topics directly.
+- Time-sized notes with key ideas, explanations and practice as time allows.
 - Optional PDF sentence retrieval using scikit-learn TF-IDF and cosine similarity.
 - Page citations for PDF excerpts, with a clear distinction between uploaded excerpts and built-in support.
-- Saved plan snapshots, session start/completion, actual minutes and optional confidence after studying.
-- Profile and subject separation; history survives an application restart.
+- Saved plans and a Progress list that shows ticked topics.
+- Profiles with their own study history and important-topic bookmarks. Filter plans and notes by subject.
 - Downloadable offline HTML study packs and Markdown notes. HTML packs can be printed to PDF in the browser.
-- An in-app Project guide with a presentation explanation and Hinglish viva answers.
 
-## The five inputs
+## Study session inputs
 
 | Input | Meaning |
 | --- | --- |
 | Subject | DBMS, OS, CN or ML |
 | Topics | One or more searchable catalogue topics |
-| Confidence | Self-reported familiarity from 1 to 5; not a test score |
-| Available minutes | The maximum total time allocated to study blocks |
+| Study Time | A number with Minutes or Hours selected |
 | Optional PDF | The learner's text-based subject notes; not required |
 
-The original synopsis is reference material. This implementation follows the revised confidence-first mini-project scope. It does not require quiz marks, fabricate missing scores, or claim that the new PDF feature was part of the original approved synopsis. The original quiz-score formula is not applied when there are no quiz scores.
+The countdown starts when the timed reader opens and keeps the same deadline after refresh. At zero, the notes stay available. A topic appears in Progress only after you tick its checkbox.
 
-### Choose the amount of detail
+### How the notes use your time
 
-| Setting | Behaviour |
+| Topic time | Notes |
 | --- | --- |
-| Match my time | Allocated blocks up to 7 minutes receive a compact pack; 8–19 minutes receive more explanation; blocks of 20 minutes or more receive fuller notes |
-| Quick revision | Keeps essential explanation and an example, with a smaller selection of support |
-| More detailed | Includes every available structured explanation, example, formula, practice answer and recap for the topic |
+| 1–4 minutes | Definition and essential points |
+| 5–7 minutes | A short revision pack with an example where available |
+| 8–19 minutes | More explanation and practice |
+| 20 minutes or more | Fuller notes, examples and exercises where available |
 
-The usual content budgets are about 250, 450 and 650 study words for the three automatic time tiers. These are soft caps: complete examples or explanations are not cut mid-sentence, and short source material is never padded to a target length. Lower confidence favours explanatory support; higher confidence favours practice when space is limited. The detailed setting overrides the note-length cap, but never changes the study schedule's hard time budget.
-
-Reading estimates use **180 words per minute** and include practice answers. This is a stated estimate, not a measured reading speed; solving examples and recalling material take additional time. Every topic's full material can also be opened in **Topic library** before creating a plan.
+Open **Subjects** for the full catalogue notes before creating a plan.
 
 ## The ML and planning explanation
 
@@ -133,11 +128,9 @@ difficulty = (configured_difficulty - 1) / 4
 priority = 0.75 × need + 0.25 × difficulty
 ```
 
-Prerequisites inherit the urgency of their selected dependents. The planner validates the dependency graph, tries to fit complete topic/prerequisite groups, then allocates useful remaining foundation blocks. The minimum selected-topic block is five minutes; a prerequisite refresher normally starts at three minutes. These are minimum revision blocks, not a claim to teach an entire subject in a few minutes. Configured smaller topic durations remain respected.
+The dashboard supplies a neutral confidence value of 3 to the planner. Prerequisites inherit the urgency of their selected dependents. The planner tries to fit complete topic and prerequisite groups. For sessions up to seven minutes, or when the prerequisite groups leave no room for a selected topic, the planner uses a quick review of the selected topics.
 
-Spare minutes are distributed toward configured duration targets, with more emphasis on the selected topics. Every block is divided into learning, practice and recall. Their minutes sum exactly to the block duration. The total allocation never exceeds the supplied budget; unused time and deferred topics are shown explicitly. The algorithm is a deterministic heuristic, not a guarantee of an optimal schedule.
-
-Unknown prerequisite confidence remains unassessed. Studying a prerequisite does not prove mastery. If you already know the prerequisite basics, select the explicit checkbox; the app records that assumption with the plan.
+Spare minutes are distributed toward configured duration targets, with more emphasis on the selected topics. The total allocation stays within the chosen session time. Topics that do not fit appear under For later in the saved plan.
 
 ## PDF behaviour
 
@@ -151,11 +144,11 @@ Unknown prerequisite confidence remains unassessed. Studying a prerequisite does
 
 ## Data and persistence
 
-The app creates its own database at `var/smartstudy.sqlite3` on first launch. It does not connect to or overwrite an old SmartStudy database. The repository listed in the supplied synopsis contained only a README when inspected; there was no existing application or data migration to preserve.
+The app opens `var/smartstudy.sqlite3` on launch and creates it if needed. It applies additive bookmark and timer migrations to existing project databases.
 
-`smartstudy/db.py` contains an additive, numbered schema migration. Catalogue records are upserted; saved plans and session history are not reset during startup. SQL is parameterized, writes are transactional, and composite foreign keys prevent a plan item from referencing another subject's topic.
+`smartstudy/db.py` contains additive, numbered schema migrations. Startup updates catalogue records and preserves saved plans and session history. SQL is parameterized, writes are transactional, and composite foreign keys prevent a plan item from referencing another subject's topic.
 
-The core tables are Students, Subjects, Topics, StudyPlans and PlanItems, plus SchemaMigrations. Each plan stores its original inputs and note content. Actual study minutes count only after the learner explicitly records completion. Repeated completion does not count a session twice.
+The core tables are Students, Subjects, Topics, StudyPlans, PlanItems and Bookmarks, plus SchemaMigrations. Each plan stores its original inputs and note content. The completion checkbox can be ticked or unticked, and Progress lists each completed topic once.
 
 Profiles are local convenience profiles, not secure user accounts. The prototype does not implement authentication or production access control. Do not deploy it publicly with private student information.
 
@@ -165,14 +158,15 @@ For a separate test database, set `SMARTSTUDY_DB_PATH` before launching. Do not 
 
 | File or folder | Purpose |
 | --- | --- |
-| `app.py` | Streamlit pages and interactions |
+| `app.py` | Local Flask server and routes |
+| `templates/` and `static/` | HTML pages, styles and topic picker |
 | `smartstudy/catalog.py` | Catalogue validation and search |
 | `smartstudy/planner.py` | Prerequisite graph, priority and time allocation |
 | `smartstudy/notes.py` | PDF extraction, TF-IDF retrieval and time-sized notes |
 | `smartstudy/db.py` | SQLite migrations, profiles, plans and sessions |
 | `smartstudy/exports.py` | Offline HTML and Markdown study packs |
 | `data/*.json` | Editable subjects, topics, aliases, notes and prerequisites |
-| `tests/` | Engine, database, catalogue and Streamlit integration tests |
+| `tests/` | Engine, database, catalogue and web route integration tests |
 | `docs/PRESENTATION_GUIDE.md` | Demo sequence and viva preparation |
 | `docs/IMPLEMENTATION_REPORT.md` | Verified features, test results and limitations |
 
@@ -193,9 +187,6 @@ Use the interpreter from your virtual environment in the commands above. Tests u
 
 Topic references are recorded in each subject JSON file and shown in the app. Implementation references:
 
-- [Streamlit widgets](https://docs.streamlit.io/develop/api-reference/widgets)
-- [Streamlit theming](https://docs.streamlit.io/develop/concepts/configuration/theming)
-- [Streamlit AppTest](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest)
 - [scikit-learn TF-IDF](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
 - [scikit-learn cosine similarity](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.pairwise.cosine_similarity.html)
 - [pypdf text extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)

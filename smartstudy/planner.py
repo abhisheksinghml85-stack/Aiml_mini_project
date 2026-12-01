@@ -89,6 +89,8 @@ def build_plan(
     confidence: dict[str, int],
     budget_minutes: int,
     known_prerequisites: bool = False,
+    *,
+    rapid_review: bool = False,
 ) -> dict:
     """Create a deterministic, prerequisite-aware revision plan.
 
@@ -125,12 +127,11 @@ def build_plan(
         for dep in by_id[key].get("prerequisites", []):
             ancestors[key].update(ancestors[dep])
     required = set(selected)
-    if not known_prerequisites:
+    if not (known_prerequisites or rapid_review):
         for key in selected:
             required.update(ancestors[key])
 
-    # With explicitly familiar prerequisites, retain any selected ancestors'
-    # ordering, including indirect relationships through skipped topics.
+    # Preserve the dependency order between selected topics in rapid reviews too.
     dependencies = {key: ancestors[key] & required for key in required}
     priorities: dict[str, float] = {}
     for key in selected:
@@ -156,7 +157,7 @@ def build_plan(
         remaining_ids.remove(key)
 
     minimum = {
-        key: min(5 if key in selected else 3, by_id[key]["full_minutes"])
+        key: min(1 if rapid_review else 5 if key in selected else 3, by_id[key]["full_minutes"])
         for key in required
     }
     desired: dict[str, int] = {}
@@ -254,7 +255,9 @@ def build_plan(
         "Confidence is self-reported, not a measured quiz result or proof of mastery.",
         "These are revision estimates. Finishing a scheduled block does not prove that a prerequisite has been mastered.",
     ]
-    if known_prerequisites:
+    if rapid_review:
+        assumptions.append("This quick review uses the available time for selected topics and skips unselected refreshers.")
+    elif known_prerequisites:
         assumptions.append("You marked unselected prerequisites as already familiar. They are not allocated study time.")
     else:
         assumptions.append("Unrated prerequisite topics receive brief refreshers; their confidence stays unassessed.")

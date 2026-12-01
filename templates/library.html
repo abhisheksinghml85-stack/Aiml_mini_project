@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="page-heading">
+  <h1>{{ 'Important Topics' if important else 'Subjects' }}</h1>
+  <p>{{ 'Your bookmarked topics and their notes.' if important else 'Search topics and explore explanations, examples and practice questions.' }}</p>
+</header>
+{% if not important %}
+<nav class="tabs" aria-label="Subjects">
+  {% for course in subjects %}<a href="{{ url_for('library', subject=course.subject_code) }}"{% if course.subject_code == subject.subject_code %} aria-current="page"{% endif %}>{{ course.subject_code }}</a>{% endfor %}
+</nav>
+<section class="panel filter-panel">
+  <h2>{{ subject.name }}</h2>
+  <form class="filter-form" method="get" action="{{ url_for('library') }}">
+    <input type="hidden" name="subject" value="{{ subject.subject_code }}">
+    <label>Search topics<input type="search" name="q" value="{{ query }}" placeholder="Name or abbreviation"></label>
+    <label>Unit<select name="unit">
+      <option>All units</option>
+      {% for choice in units %}<option {% if unit == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
+    </select></label>
+    <button class="button primary" type="submit">Search</button>
+  </form>
+  <p class="muted">{{ count }} matching topic{{ '' if count == 1 else 's' }}</p>
+</section>
+{% endif %}
+{% if not topics %}
+<section class="panel">
+  <h2>{{ 'No bookmarked topics yet' if important else 'No matching topics' }}</h2>
+  {% if important %}<p>Open a topic in Subjects and select Bookmark topic to save it here.</p><a class="button primary" href="{{ url_for('library') }}">Browse Subjects</a>
+  {% else %}<p>Try another search or select All units.</p>{% endif %}
+</section>
+{% endif %}
+<div class="library-grid">
+  {% for topic in topics %}
+  <article class="panel topic-card">
+    <p class="meta">{{ topic.subject }} · {{ topic.unit }}</p>
+    <h2><a href="{{ url_for('topic_notes', code=topic.subject, topic_id=topic.id) }}">{{ topic.name }}</a></h2>
+    <p>{{ topic.summary }}</p>
+    <div class="action-row">
+      <a class="button secondary small" href="{{ url_for('topic_notes', code=topic.subject, topic_id=topic.id) }}">Read notes</a>
+      <a class="button secondary small" href="{{ url_for('home', subject=topic.subject, topic=topic.id) }}#session-title">Add to plan</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% if pages is defined and pages > 1 %}
+<nav class="pagination" aria-label="Topic pages">
+  {% if page > 1 %}<a class="button secondary" href="{{ url_for('library', subject=subject.subject_code, q=query, unit=unit, page=page-1) }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="button secondary" href="{{ url_for('library', subject=subject.subject_code, q=query, unit=unit, page=page+1) }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

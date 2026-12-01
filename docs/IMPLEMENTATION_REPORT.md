@@ -1,6 +1,6 @@
 # SmartStudy AI implementation report
 
-Version: 2.1.0 · Date: 29 November 2026
+StudyDesk update · 1 December 2026
 
 ## Delivered scope
 
@@ -14,21 +14,19 @@ The repository URL in the synopsis was inspected at commit `cfb655294b7f3368830f
 | --- | --- |
 | Subject selection | DBMS, OS, CN and ML load their own topic catalogues from SQLite |
 | Topic search | Names, units and aliases are searchable; library selections can be added to a plan |
-| Confidence input | 1–5 self-ratings, separated by learner and topic |
-| Available time | Whole-minute budget; allocations never exceed it |
+| Available time | Minutes or hours with a live countdown that survives refresh |
 | Prerequisites | Same-subject graph validation, cycle detection and feasible ordering |
 | Optional PDF | Real upload widget, bounded extraction, relevance filtering and original PDF page citations |
 | No PDF | Built-in topic notes remain usable without any API |
-| Dark interface | Native dark theme with navy surfaces, mint/violet accents, readable note cards and coordinated charts |
+| StudyDesk interface | Responsive dashboard with a navy sidebar, pastel subject cards and quick access to notes, PDF upload and bookmarks |
 | Expanded notes | Every topic has explanations, a stepped worked example, common mistakes, answered practice and recap |
-| Note depth | Match my time, Quick revision and More detailed; the saved choice is restored by Adjust inputs |
+| Note depth | Timed notes are sized automatically. Full notes are available in Subjects |
 | Reading estimate | Complete study-content word count and a labelled 180-words/minute estimate, separate from practice time |
 | Saving | Original inputs, notes and source references are retained as plan snapshots |
-| Sessions | Start, explicit completion, actual minutes, optional confidence after studying, completion progress and next unfinished topic |
-| Progress | Uses only saved completion actions; no fabricated activity or mastery |
+| Sessions | Timed reading with one completion checkbox per topic |
+| Progress | Lists the distinct topics the learner has checked |
 | Plan adjustment | Restores previous inputs, creates a new plan, preserves the original |
 | Exports | Complete offline HTML and Markdown packs, including formulas and answers; dark screen and light print theme |
-| Presentation support | In-app Project guide and separate Hinglish viva guide |
 
 ## Topic coverage
 
@@ -75,7 +73,7 @@ Confidence remains a self-report. Session completion records effort. No model ac
 
 ## Verification results
 
-**61 automated tests passed** in the final implementation suite:
+**62 automated tests passed** in the current implementation suite:
 
 | Test area | Tests | Main checks |
 | --- | ---: | --- |
@@ -83,7 +81,7 @@ Confidence remains a self-report. Session completion records effort. No model ac
 | Rich notes and exports | 8 | Depth override, complete sections, exact content counts, PDF/source separation, safe complete exports and legacy compatibility |
 | SQLite persistence | 14 | Versioned startup, preserved history, immutable snapshots, rollback, profile/subject isolation, idempotency and valid completion |
 | Catalogue | 4 | Every shipped topic has the complete rich schema and a substantive detailed pack; valid dependency graphs and alias/unit searches |
-| Streamlit UI | 16 | Existing journeys plus note-depth persistence, rich-note rendering, legacy-plan refresh and next unfinished topic navigation |
+| Web routes | 17 | Study-plan creation, live timer state, checkbox progress, PDF citations, legacy notes, exports, profile isolation and bookmarks |
 
 Command:
 
@@ -93,26 +91,19 @@ python -m pytest -q
 
 Install `requirements-dev.txt` before running the suite. Tests use temporary databases and do not change a learner's saved history.
 
-A real headless Streamlit server was started. Its health endpoint returned HTTP 200 with `ok`, and the application HTML shell returned HTTP 200. Application interactions were exercised using Streamlit's actual AppTest interface, including the file uploader.
-
-Native configuration was checked as `base=dark`, with the requested navy background and matching widget colours. Calculated contrast ratios for the selected solid text/surface pairs range from 8.96:1 for captions to 15.33:1 for main text; primary-button text is 10.25:1. These token checks support readability but are not a claim of a complete accessibility audit.
-
-**Visual QA limitation:** the available browser environment could not reach the local test server. Browser screenshot and viewport review were not completed. The application is not described as visually verified. Windows launcher execution was not tested on a Windows host; Python application and UI integration tests ran on Linux with Python 3.12.
+On Windows, the app started on loopback and the home page returned HTTP 200. Microsoft Edge checks covered desktop and mobile layouts, hours conversion, countdown expiry, checkbox completion and undo, and PDF citations.
 
 ## Runtime
 
 | Dependency | Tested version |
 | --- | --- |
-| Python | 3.12.14 |
-| Streamlit | 1.67.0 |
+| Python | 3.12.10 |
+| Flask | 3.1.3 |
 | scikit-learn | 1.8.0 |
-| NumPy | 2.3.5 |
-| pandas | 2.2.3 |
-| Plotly | 6.9.0 |
 | pypdf | 6.21.4 |
 | pytest | 9.2.0 |
 
-Direct dependencies are pinned. No external AI account or API key is required. Initial dependency installation needs internet; installed local functionality does not.
+Flask, scikit-learn and pypdf are pinned. The app works locally after the initial dependency installation and uses no external AI service.
 
 ## Files
 
@@ -135,7 +126,7 @@ The release archive excludes temporary databases, test histories, caches, virtua
 Create a Python 3.12 virtual environment, install `requirements.txt`, then run:
 
 ```bash
-python -m streamlit run app.py
+python app.py
 ```
 
 Use the virtual environment's Python executable. Detailed Windows and macOS/Linux commands are in README.md.

@@ -1,337 +1,215 @@
-"""Exercise genuine Streamlit widgets against a fresh SQLite database per test."""
+"""Exercise the local web routes with a separate SQLite database per test."""
 
-import os
-import copy
-import tempfile
-import unittest
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
 from unittest.mock import patch
+from urllib.parse import urlsplit
+from uuid import uuid4
 
-from streamlit.testing.v1 import AppTest
+from werkzeug.datastructures import MultiDict
 
+from app import create_app
 from smartstudy import db
 from test_engine import pdf_bytes
 
 
-APP = Path(__file__).resolve().parents[1] / "app.py"
-
-
-class StudyAppTests(unittest.TestCase):
+class StudyDeskTests(TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        self.path = Path(self.directory.name) / "ui.sqlite3"
-        self.environment = patch.dict(os.environ, {"SMARTSTUDY_DB_PATH": str(self.path)})
-        self.environment.start()
-        self.app = AppTest.from_file(str(APP), default_timeout=25).run()
-        self.assert_clean()
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.database = Path(directory.name) / "study.sqlite3"
+        app = create_app(self.database)
+        app.testing = True
+        self.client = app.test_client()
+        self.client.get("/")
+        with self.client.session_transaction() as browser:
+            self.csrf = browser["csrf_token"]
+        self.topics = db.topics("DBMS", self.database)
+        self.bcnf = next(topic for topic in self.topics if "Boyce" in topic["name"])
 
-    def tearDown(self):
-        self.environment.stop()
-        self.directory.cleanup()
+    def post(self, path, data, **options):
+        fields = MultiDict(data)
+        fields.add("csrf_token", self.csrf)
+        return self.client.post(path, data=fields, **options)
 
-    def assert_clean(self):
-        self.assertFalse(list(self.app.exception), [error.message for error in self.app.exception])
-        self.assertFalse(list(self.app.error), [error.value for error in self.app.error])
+    def submit_plan(self, topics=None, upload=None, **overrides):
+        topics = topics or [self.bcnf]
+        fields = MultiDict({
+            "subject": "DBMS", "time_value": "30", "time_unit": "minutes", "request_key": uuid4().hex, **overrides,
+        })
+        for topic in topics:
+            fields.add("topic", topic["id"])
+        if upload is not None:
+            fields.add("pdf", upload)
+        return self.post("/plans", fields)
 
-    def by_label(self, collection, label):
-        return next(widget for widget in collection if widget.label == label)
+    def load_plan(self, response, profile=1):
+        self.assertEqual(response.status_code, 303, response.get_data(as_text=True))
+        plan_id = urlsplit(response.location).path.split("/")[2]
+        return db.get_plan(profile, plan_id, self.database)
 
-    def navigate(self, page):
-        self.app.radio(key="page").set_value(page).run()
-        self.assert_clean()
+    def test_fresh_dashboard_has_real_subject_counts_and_inactive_start(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Create Study Session", response.data)
+        self.assertIn(b'id="start-study" disabled', response.data)
+        for subject in db.subjects(self.database):
+            self.assertIn(f'{subject["topic_count"]} Topics'.encode(), response.data)
+        self.assertEqual(db.list_plans(1, path=self.database), [])
 
-    def generate_plan(self, minutes=30, confidence=2):
-        # Resolve by visible topic name instead of hard-coding a catalogue ID.
-        target = next(topic for topic in db.topics("DBMS") if "Boyce" in topic["name"])
-        self.app.multiselect(key="topics_1_DBMS").set_value([target["id"]]).run()
-        self.assert_clean()
-        self.app.slider(key=f"confidence_1_{target['id']}").set_value(confidence)
-        self.by_label(self.app.checkbox, "I already know the prerequisite basics").check()
-        self.app.number_input(key="study_budget").set_value(minutes)
-        self.app.button(key="generate_plan").click().run()
-        self.assert_clean()
-        plan_id = self.app.session_state["active_plan_id"]
-        return db.get_plan(1, plan_id), target
+    def test_subject_pages_show_separate_catalogues(self):
+        for code in ("DBMS", "OS", "CN", "ML"):
+            with self.subTest(code=code):
+                topic = db.topics(code, self.database)[0]
+                response = self.client.get(f"/subjects?subject={code}")
+                self.assertIn(topic["name"].encode(), response.data)
+                if code != "DBMS":
+                    self.assertNotIn(self.topics[0]["name"].encode(), response.data)
 
-    def open_saved_notes(self, plan, topic):
-        self.app.button(key=f"study_{plan['plan_id']}_{topic['id']}").click().run()
-        self.assert_clean()
-        self.assertEqual(self.app.selectbox(key=f"note_topic_{plan['plan_id']}").value, topic["id"])
-
-    def test_initial_render_has_no_fake_progress_and_requires_topic(self):
-        self.assertEqual(self.app.selectbox(key="active_subject").value, "DBMS")
-        self.assertEqual(self.app.selectbox(key="student_id").value, 1)
-        self.assertEqual(self.app.multiselect(key="topics_1_DBMS").value, [])
-        self.assertTrue(self.app.button(key="generate_plan").disabled)
-        self.assertEqual(db.list_plans(1), [])
-        self.assertEqual(db.activity(1), [])
-
-    def test_four_subjects_switch_without_mixing_topic_options(self):
-        self.assertEqual({item["subject_code"] for item in db.subjects()}, {"DBMS", "OS", "CN", "ML"})
-        for code in ("OS", "CN", "ML", "DBMS"):
-            with self.subTest(subject=code):
-                self.app.selectbox(key="active_subject").set_value(code).run()
-                self.assert_clean()
-                picker = self.app.multiselect(key=f"topics_1_{code}")
-                subject_topics = db.topics(code)
-                self.assertEqual(len(picker.options), len(subject_topics))
-                self.assertEqual(picker.value, [])
-                self.assertTrue(all(any(option.startswith(topic["name"]) for topic in subject_topics) for option in picker.options))
-                self.assertTrue(self.app.button(key="generate_plan").disabled)
-
-    def test_generate_without_pdf_saves_real_input_and_notes(self):
-        plan, target = self.generate_plan(minutes=30, confidence=2)
-        self.assertEqual(self.app.session_state["page"], "My plan")
-        self.assertEqual(plan["subject_code"], "DBMS")
+    def test_generate_without_pdf_saves_inputs_and_notes(self):
+        plan = self.load_plan(self.submit_plan())
+        self.assertEqual(plan["selected_ids"], [self.bcnf["id"]])
         self.assertEqual(plan["budget_minutes"], 30)
-        self.assertEqual(plan["selected_ids"], [target["id"]])
-        self.assertEqual(plan["confidence_inputs"], {target["id"]: 2})
+        self.assertLessEqual(plan["allocated_minutes"], 30)
         self.assertIsNone(plan["pdf_name"])
         self.assertEqual(plan["items"][0]["notes"]["source"], "Built-in notes")
-        self.assertTrue(plan["items"][0]["notes"]["bullets"])
-        self.assertLessEqual(plan["allocated_minutes"], 30)
-        self.navigate("My progress")
-        metrics = {metric.label: metric.value for metric in self.app.metric}
-        self.assertEqual(metrics, {"Study plans saved": "1", "Sessions completed": "0", "Actual minutes studied": "0"})
+        self.assertIn(b"<h2>Topics</h2>", self.client.get(f'/plans/{plan["plan_id"]}').data)
 
-    def test_notes_session_completion_updates_real_activity_once(self):
-        plan, target = self.generate_plan()
-        self.open_saved_notes(plan, target)
-        self.assertIn(target["name"], [title.value for title in self.app.subheader])
-        self.assertTrue(any("Built-in notes" in caption.value for caption in self.app.caption))
-        self.app.button(key=f"start_{target['id']}").click().run()
-        self.assert_clean()
-        self.assertEqual(db.get_plan(1, plan["plan_id"])["items"][0]["status"], "in_progress")
-        self.app.number_input(key=f"actual_{plan['plan_id']}_{target['id']}").set_value(17)
-        self.by_label(self.app.selectbox, "Confidence now (optional)").set_value(4)
-        self.by_label(self.app.button, "Complete session").click().run()
-        self.assert_clean()
-        self.assertTrue(any("17 minutes recorded" in message.value for message in self.app.success))
-        self.assertFalse(any(button.label == "Complete session" for button in self.app.button))
-        self.app.run()
-        self.assert_clean()
-        self.navigate("My progress")
-        metrics = {metric.label: metric.value for metric in self.app.metric}
-        self.assertEqual(metrics["Sessions completed"], "1")
-        self.assertEqual(metrics["Actual minutes studied"], "17")
-        session = db.activity(1)[0]
-        self.assertEqual(session["confidence_before"], 2)
-        self.assertEqual(session["confidence_after"], 4)
+    def test_check_and_uncheck_update_progress_without_recording_minutes(self):
+        plan = self.load_plan(self.submit_plan())
+        route = f'/plans/{plan["plan_id"]}/notes/{self.bcnf["id"]}/session'
+        self.assertIn(b"0 completed", self.client.get("/plans").data)
+        completed = self.post(route, {"completed": "yes"}, follow_redirects=True)
+        self.assertIn(b'type="checkbox" name="completed" value="yes" checked', completed.data)
+        self.post(route, {"completed": "yes"})
+        session, = db.activity(1, path=self.database)
+        self.assertIsNone(session["actual_minutes"])
+        history = self.client.get("/plans")
+        self.assertIn(b"1 completed", history.data)
+        self.assertIn(self.bcnf["name"].encode(), history.data)
+        self.assertNotIn(b"Daily study time", history.data)
+        self.post(route, {"completed": "no", "from_plan": "yes"})
+        self.assertEqual(db.activity(1, path=self.database), [])
 
-    def test_saved_plan_reloads_in_new_app_session(self):
-        original, target = self.generate_plan()
-        self.app = AppTest.from_file(str(APP), default_timeout=25).run()
-        self.assert_clean()
-        self.navigate("My progress")
-        self.app.button(key=f"history_{original['plan_id']}").click().run()
-        self.assert_clean()
-        self.assertEqual(self.app.session_state["active_plan_id"], original["plan_id"])
-        self.open_saved_notes(original, target)
-        reloaded = db.get_plan(1, original["plan_id"])
-        self.assertEqual(reloaded["items"][0]["notes"], original["items"][0]["notes"])
+    def test_timer_uses_chosen_hours_and_keeps_deadline_on_reload(self):
+        response = self.submit_plan(time_value="1.5", time_unit="hours")
+        plan = self.load_plan(response)
+        self.assertEqual(plan["budget_minutes"], 90)
+        self.assertIn("study=1", response.location)
+        route = f'/plans/{plan["plan_id"]}/timer'
+        with patch("smartstudy.db.now_utc", return_value="2026-12-01T09:00:00+00:00"):
+            first = self.post(route, {}).json["deadline"]
+        self.assertEqual(first, "2026-12-01T10:30:00+00:00")
+        self.assertEqual(self.post(route, {}).json["deadline"], first)
+        self.assertIn(first.encode(), self.client.get(response.location).data)
+        self.assertEqual(db.activity(1, path=self.database), [])
 
-    def test_new_profile_has_empty_plan_and_progress(self):
-        original, _ = self.generate_plan()
-        self.by_label(self.app.text_input, "Display name").set_value("Fresh learner")
-        self.by_label(self.app.button, "Create profile").click().run()
-        self.assert_clean()
-        fresh_id = self.app.selectbox(key="student_id").value
-        self.assertNotEqual(fresh_id, 1)
-        self.assertIsNone(db.get_plan(fresh_id, original["plan_id"]))
-        self.assertFalse(any(title.value.startswith("Make these") for title in self.app.title))
-        self.navigate("My progress")
-        self.assertTrue(all(metric.value == "0" for metric in self.app.metric))
-        self.assertFalse(any(button.key and button.key.startswith("history_") for button in self.app.button))
-        self.navigate("Study desk")
-        self.assertEqual(self.app.multiselect(key=f"topics_{fresh_id}_DBMS").value, [])
-        self.assertTrue(self.app.button(key="generate_plan").disabled)
-        self.assertEqual(len(db.list_plans(1)), 1)
+    def test_notes_and_exports_reopen_in_new_app_session(self):
+        plan = self.load_plan(self.submit_plan())
+        reloaded = create_app(self.database).test_client()
+        self.assertIn(b"30-minute plan", reloaded.get("/notes").data)
+        for file_type in ("html", "md"):
+            response = reloaded.get(f'/plans/{plan["plan_id"]}/export/{file_type}')
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("attachment;", response.headers["Content-Disposition"])
+            self.assertIn(self.bcnf["name"].encode(), response.data)
 
-    def test_prerequisite_self_assessment_does_not_leak_to_new_profile(self):
-        self.by_label(self.app.checkbox, "I already know the prerequisite basics").check().run()
-        self.by_label(self.app.text_input, "Display name").set_value("Different starting level")
-        self.by_label(self.app.button, "Create profile").click().run()
-        self.assert_clean()
-        self.assertFalse(self.by_label(self.app.checkbox, "I already know the prerequisite basics").value)
+    def test_new_profile_has_separate_history_and_plan_ownership(self):
+        plan = self.load_plan(self.submit_plan())
+        self.post("/settings", {"action": "create", "display_name": "Fresh learner"})
+        self.assertEqual(self.client.get(f'/plans/{plan["plan_id"]}').status_code, 404)
+        self.assertNotIn(b"30-minute plan", self.client.get("/notes").data)
+        self.post("/settings", {"action": "switch", "profile": "1"})
+        self.assertIn(b"30-minute plan", self.client.get("/notes").data)
 
-    def test_subject_switch_does_not_show_another_subjects_saved_plan(self):
-        plan, _ = self.generate_plan()
-        self.app.selectbox(key="active_subject").set_value("CN").run()
-        self.assert_clean()
-        self.assertEqual(self.app.session_state["page"], "My plan")
-        self.assertFalse(any(title.value.startswith("Make these") for title in self.app.title))
-        self.assertEqual(db.list_plans(1, "CN"), [])
-        self.app.selectbox(key="active_subject").set_value("DBMS").run()
-        self.assert_clean()
-        self.assertEqual(self.app.session_state["active_plan_id"], plan["plan_id"])
-        self.assertTrue(any(title.value.startswith("Make these") for title in self.app.title))
+    def test_bookmark_persists_and_is_profile_specific(self):
+        route = f'/subjects/DBMS/{self.bcnf["id"]}/bookmark'
+        self.post(route, {"saved": "yes"})
+        self.post(route, {"saved": "yes"})
+        self.assertEqual(len(db.bookmarked_topics(1, self.database)), 1)
+        self.assertIn(self.bcnf["name"].encode(), self.client.get("/important-topics").data)
+        self.post("/settings", {"action": "create", "display_name": "Second learner"})
+        self.assertNotIn(self.bcnf["name"].encode(), self.client.get("/important-topics").data)
+        self.post("/settings", {"action": "switch", "profile": "1"})
+        self.post(route, {"saved": "no"})
+        self.assertEqual(db.bookmarked_topics(1, self.database), [])
 
-    def test_topic_library_search_alias_and_add_action(self):
-        target = next(topic for topic in db.topics("DBMS") if "Boyce" in topic["name"])
-        self.navigate("Topic library")
-        self.app.text_input(key="library_search_DBMS").set_value("BCNF").run()
-        self.assert_clean()
-        self.assertTrue(any(target["name"] in element.value for element in self.app.markdown))
-        self.app.button(key=f"add_{target['id']}").click().run()
-        self.assert_clean()
-        self.assertEqual(self.app.session_state["page"], "Study desk")
-        self.assertIn(target["id"], self.app.multiselect(key="topics_1_DBMS").value)
-        self.assertFalse(self.app.button(key="generate_plan").disabled)
+    def test_subject_filter_does_not_include_other_plans(self):
+        self.submit_plan()
+        self.assertNotIn(b"30-minute plan", self.client.get("/plans?subject=CN").data)
+        self.assertIn(b"30-minute plan", self.client.get("/plans?subject=DBMS").data)
 
-    def test_tiny_budget_gives_feedback_without_fake_saved_plan(self):
-        target = next(topic for topic in db.topics("DBMS") if not topic["prerequisites"])
-        self.app.multiselect(key="topics_1_DBMS").set_value([target["id"]]).run()
-        self.app.number_input(key="study_budget").set_value(1)
-        self.app.button(key="generate_plan").click().run()
-        self.assert_clean()
-        self.assertEqual(self.app.session_state["page"], "Study desk")
-        self.assertTrue(any("not enough time" in message.value for message in self.app.warning))
-        self.assertEqual(db.list_plans(1), [])
+    def test_topic_search_by_alias_and_add_to_plan(self):
+        response = self.client.get("/subjects?subject=DBMS&q=BCNF")
+        self.assertIn(self.bcnf["name"].encode(), response.data)
+        selected = self.client.get(f'/?subject=DBMS&topic={self.bcnf["id"]}')
+        self.assertIn(f'"selected": ["{self.bcnf["id"]}"]'.encode(), selected.data)
 
-    def test_pdf_upload_generates_saved_cited_notes(self):
-        pdf_text = (
-            "BCNF requires every determinant in a nontrivial functional dependency to be a superkey. "
-            "Boyce Codd normal form strengthens third normal form by removing remaining determinant anomalies."
-        )
-        self.app.file_uploader[0].set_value(("bcnf_class_notes.pdf", pdf_bytes(pdf_text), "application/pdf")).run()
-        self.assert_clean()
-        self.assertEqual(self.app.file_uploader[0].value.name, "bcnf_class_notes.pdf")
-        plan, target = self.generate_plan(minutes=30, confidence=2)
-        self.assertEqual(plan["pdf_name"], "bcnf_class_notes.pdf")
-        notes = next(item["notes"] for item in plan["items"] if item["topic_id"] == target["id"])
-        self.assertEqual(notes["source"], "PDF + built-in support")
-        self.assertEqual(notes["source_name"], "bcnf_class_notes.pdf")
-        excerpts = [point for point in notes["bullets"] if point["source"] == "Uploaded PDF"]
-        self.assertTrue(excerpts)
-        self.assertTrue(all(point["page"] == 1 for point in excerpts))
-        self.assertTrue(all(point["text"] in pdf_text for point in excerpts))
-        self.open_saved_notes(plan, target)
-        self.assertTrue(any("PDF + built-in support" in caption.value for caption in self.app.caption))
+    def test_invalid_time_and_wrong_subject_are_rejected_without_saving(self):
+        response = self.submit_plan(time_value="0")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"between 1 minute and 24 hours", response.data)
+        self.assertEqual(self.submit_plan(time_value="25", time_unit="hours").status_code, 400)
+        response = self.submit_plan(subject="ML")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(db.list_plans(1, path=self.database), [])
 
-    def test_pdf_upload_is_not_reused_after_switching_profile(self):
-        pdf_text = "BCNF requires each determinant in a nontrivial functional dependency to be a superkey."
-        self.app.file_uploader[0].set_value(("first_profile.pdf", pdf_bytes(pdf_text), "application/pdf")).run()
-        self.assert_clean()
-        self.assertIsNotNone(self.app.file_uploader[0].value)
-        self.by_label(self.app.text_input, "Display name").set_value("Learner without a PDF")
-        self.by_label(self.app.button, "Create profile").click().run()
-        self.assert_clean()
-        fresh_id = self.app.selectbox(key="student_id").value
-        self.assertNotEqual(fresh_id, 1)
-        self.assertIsNone(self.app.file_uploader[0].value)
-        target = next(topic for topic in db.topics("DBMS") if "Boyce" in topic["name"])
-        self.app.multiselect(key=f"topics_{fresh_id}_DBMS").set_value([target["id"]]).run()
-        self.app.slider(key=f"confidence_{fresh_id}_{target['id']}").set_value(2)
-        self.by_label(self.app.checkbox, "I already know the prerequisite basics").check()
-        self.app.number_input(key="study_budget").set_value(30)
-        self.app.button(key="generate_plan").click().run()
-        self.assert_clean()
-        plan = db.get_plan(fresh_id, self.app.session_state["active_plan_id"])
-        self.assertIsNone(plan["pdf_name"])
-        self.assertTrue(all(item["notes"]["source"] == "Built-in notes" for item in plan["items"]))
-        self.assertTrue(all(point["page"] is None for item in plan["items"] for point in item["notes"]["bullets"]))
+    def test_pdf_upload_renders_source_and_original_page(self):
+        sentence = "BCNF requires every determinant in a nontrivial functional dependency to be a superkey."
+        plan = self.load_plan(self.submit_plan(time_value="6", upload=(BytesIO(pdf_bytes(sentence)), "class-notes.pdf")))
+        response = self.client.get(f'/plans/{plan["plan_id"]}/notes')
+        self.assertIn(b"PDF + built-in support", response.data)
+        self.assertIn(b"page 1", response.data)
+        self.assertIn(sentence.encode(), response.data)
 
-    def test_adjust_inputs_regenerates_new_plan_and_preserves_original(self):
-        # Reset Streamlit's once-only warning flag so earlier tests cannot hide
-        # a state/default conflict in this prefilled-input workflow.
-        with patch("streamlit.elements.lib.policies._shown_default_value_warning", False):
-            with self.assertNoLogs("streamlit.elements.lib.policies", level="WARNING"):
-                original, target = self.generate_plan(minutes=30, confidence=2)
-                self.by_label(self.app.button, "Adjust inputs").click().run()
-                self.assert_clean()
-                self.assertEqual(self.app.session_state["page"], "Study desk")
-                self.assertEqual(self.app.multiselect(key="topics_1_DBMS").value, [target["id"]])
-                self.assertEqual(self.app.slider(key=f"confidence_1_{target['id']}").value, 2)
-                self.assertEqual(self.app.number_input(key="study_budget").value, 30)
-                self.assertTrue(self.by_label(self.app.checkbox, "I already know the prerequisite basics").value)
-                self.app.number_input(key="study_budget").set_value(45)
-                self.app.button(key="generate_plan").click().run()
-                self.assert_clean()
-        revised_id = self.app.session_state["active_plan_id"]
-        revised = db.get_plan(1, revised_id)
-        self.assertNotEqual(revised_id, original["plan_id"])
-        self.assertEqual(revised["budget_minutes"], 45)
-        self.assertEqual(revised["selected_ids"], original["selected_ids"])
-        self.assertEqual(revised["confidence_inputs"], original["confidence_inputs"])
-        self.assertLessEqual(revised["allocated_minutes"], 45)
-        self.assertEqual(db.get_plan(1, original["plan_id"]), original)
-        self.assertEqual(len(db.list_plans(1)), 2)
-        self.assertFalse(list(self.app.warning))
+    def test_invalid_pdf_is_reported_and_missing_csrf_is_rejected(self):
+        response = self.submit_plan(upload=(BytesIO(b"invalid"), "invalid.pdf"))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"This file is not a readable PDF.", response.data)
+        self.assertEqual(self.client.post("/plans", data={"subject": "DBMS"}).status_code, 400)
+        self.assertEqual(db.list_plans(1, path=self.database), [])
 
-    def test_detailed_notes_render_and_preference_survives_adjustment(self):
-        self.app.selectbox(key="notes_depth_1_DBMS").set_value("detailed").run()
-        detailed, target = self.generate_plan(minutes=5)
-        self.assertEqual(detailed["note_depth"], "detailed")
-        notes = detailed["items"][0]["notes"]
-        self.assertEqual(notes["detail_level"], "detailed")
-        self.assertEqual(notes["content_version"], 3)
-        self.assertEqual(len(notes["explanations"]), len(target["explanations"]))
-        self.assertEqual(notes["worked_example"], target["worked_example"])
-        self.assertGreaterEqual(len(notes["practice_questions"]), 2)
-        self.open_saved_notes(detailed, target)
-        rendered = [element.value for element in self.app.markdown]
-        self.assertIn("### Worked example", rendered)
-        self.assertIn("### Common mistakes to avoid", rendered)
-        self.assertTrue(any(section["body"] in rendered for section in target["explanations"]))
-        self.assertTrue(any("Reveal answer" in element.label for element in self.app.expander))
-        self.by_label(self.app.button, "Adjust inputs").click().run()
-        self.assert_clean()
-        self.assertEqual(self.app.selectbox(key="notes_depth_1_DBMS").value, "detailed")
-        self.app.selectbox(key="notes_depth_1_DBMS").set_value("quick")
-        self.app.button(key="generate_plan").click().run()
-        self.assert_clean()
-        quick = db.get_plan(1, self.app.session_state["active_plan_id"])
-        self.assertEqual(quick["note_depth"], "quick")
-        self.assertLess(quick["items"][0]["notes"]["word_count"], notes["word_count"])
-        self.assertEqual(db.get_plan(1, detailed["plan_id"]), detailed)
+    def test_adjust_inputs_and_idempotent_retry_preserve_original_snapshot(self):
+        key = uuid4().hex
+        original = self.load_plan(self.submit_plan(request_key=key, time_value="0.5", time_unit="hours"))
+        retried = self.load_plan(self.submit_plan(request_key=key, time_value="0.5", time_unit="hours"))
+        self.assertEqual(original["plan_id"], retried["plan_id"])
+        adjust = self.client.get(f'/plans/{original["plan_id"]}/adjust')
+        self.assertIn(b'value="0.5"', adjust.data)
+        self.assertIn(b'value="hours" selected', adjust.data)
+        self.assertIn(f'"selected": ["{self.bcnf["id"]}"]'.encode(), adjust.data)
+        revised = self.load_plan(self.submit_plan(time_value="45"))
+        self.assertNotEqual(original["plan_id"], revised["plan_id"])
+        self.assertEqual(db.get_plan(1, original["plan_id"], self.database), original)
 
-    def test_legacy_notes_remain_readable_and_offer_new_plan(self):
-        current, target = self.generate_plan()
-        legacy = copy.deepcopy(current)
-        old_notes = {
-            "source": "Built-in notes", "source_name": "Built-in catalogue",
-            "summary": target["summary"],
-            "bullets": [{"text": target["key_points"][0], "page": None, "source": "Built-in notes"}],
-            "example": target["example"], "remember": target["remember"],
-            "check_question": target["check_question"], "check_answer": target["check_answer"],
-            "word_count": 100, "note_level": "Quick notes", "notice": "Saved earlier content.",
+    def test_one_minute_covers_the_selected_topic_with_essentials(self):
+        plan = self.load_plan(self.submit_plan(time_value="1"))
+        block, = plan["items"]
+        self.assertEqual((block["topic_id"], block["minutes"]), (self.bcnf["id"], 1))
+        self.assertEqual(block["notes"]["note_level"], "Essentials")
+        self.assertLessEqual(block["notes"]["word_count"], 100)
+        response = self.client.get(f'/plans/{plan["plan_id"]}/notes')
+        self.assertIn(b"Key ideas", response.data)
+        self.assertNotIn(b"Worked example", response.data)
+
+    def test_legacy_notes_without_rich_fields_remain_readable(self):
+        legacy = self.load_plan(self.submit_plan())
+        legacy.pop("note_depth")
+        legacy["items"][0]["notes"] = {
+            "source": "Built-in notes", "summary": "Saved earlier notes",
+            "example": "A legacy example.", "check_question": "Review this?", "check_answer": "Yes.",
         }
-        legacy["items"][0]["notes"] = old_notes
-        legacy.pop("note_depth", None)
-        legacy_id = db.save_plan(1, legacy)
-        self.app.session_state["active_plan_id"] = legacy_id
-        self.app.run()
-        self.assert_clean()
-        self.assertTrue(any("earlier notes" in element.value for element in self.app.info))
-        saved = db.get_plan(1, legacy_id)
-        self.open_saved_notes(saved, target)
-        self.assertIn(target["example"], [element.value for element in self.app.markdown])
-        self.by_label(self.app.button, "Adjust inputs").click().run()
-        self.assertEqual(self.app.selectbox(key="notes_depth_1_DBMS").value, "auto")
-        self.app.button(key="generate_plan").click().run()
-        self.assert_clean()
-        refreshed = db.get_plan(1, self.app.session_state["active_plan_id"])
-        self.assertEqual(refreshed["items"][0]["notes"]["content_version"], 3)
-        self.assertEqual(db.get_plan(1, legacy_id)["items"][0]["notes"], old_notes)
+        identifier = db.save_plan(1, legacy, path=self.database)
+        page = self.client.get(f"/plans/{identifier}/notes")
+        self.assertIn(b"A legacy example.", page.data)
+        self.assertIn(b"Review this?", page.data)
 
-    def test_completing_block_can_open_next_unfinished_topic(self):
-        targets = db.topics("DBMS")[:2]
-        self.app.multiselect(key="topics_1_DBMS").set_value([topic["id"] for topic in targets]).run()
-        self.by_label(self.app.checkbox, "I already know the prerequisite basics").check()
-        self.app.number_input(key="study_budget").set_value(45)
-        self.app.button(key="generate_plan").click().run()
-        self.assert_clean()
-        plan = db.get_plan(1, self.app.session_state["active_plan_id"])
-        self.assertEqual(len(plan["items"]), 2)
+    def test_completion_offers_next_unfinished_topic(self):
+        plan = self.load_plan(self.submit_plan(self.topics[:2], time_value="7"))
         first, second = plan["items"]
-        self.app.button(key=f"study_{plan['plan_id']}_{first['topic_id']}").click().run()
-        self.by_label(self.app.button, "Complete session").click().run()
-        self.assert_clean()
-        self.by_label(self.app.button, "Next unfinished topic").click().run()
-        self.assert_clean()
-        self.assertEqual(self.app.selectbox(key=f"note_topic_{plan['plan_id']}").value, second["topic_id"])
-        self.assertEqual(len(db.activity(1)), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        route = f'/plans/{plan["plan_id"]}/notes/{first["topic_id"]}/session'
+        response = self.post(route, {"completed": "yes", "study": "1"}, follow_redirects=True)
+        self.assertIn(b"Next topic", response.data)
+        self.assertIn(second["topic_id"].encode(), response.data)

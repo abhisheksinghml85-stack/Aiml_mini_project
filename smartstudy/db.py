@@ -20,7 +20,11 @@ MIGRATIONS = {
         "CREATE TABLE IF NOT EXISTS StudyPlans (plan_id TEXT PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES Students(student_id), subject_code TEXT NOT NULL REFERENCES Subjects(subject_code), created_at TEXT NOT NULL, budget_minutes INTEGER NOT NULL CHECK(budget_minutes>0), request_key TEXT NOT NULL, payload_json TEXT NOT NULL, UNIQUE(student_id,request_key), UNIQUE(plan_id,subject_code))",
         "CREATE TABLE IF NOT EXISTS PlanItems (plan_id TEXT NOT NULL, subject_code TEXT NOT NULL, topic_id TEXT NOT NULL, sequence INTEGER NOT NULL CHECK(sequence>0), status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','in_progress','completed')), actual_minutes INTEGER CHECK(actual_minutes>0), confidence_after INTEGER CHECK(confidence_after BETWEEN 1 AND 5), started_at TEXT, completed_at TEXT, payload_json TEXT NOT NULL, PRIMARY KEY(plan_id,topic_id), UNIQUE(plan_id,sequence), FOREIGN KEY(plan_id,subject_code) REFERENCES StudyPlans(plan_id,subject_code), FOREIGN KEY(topic_id,subject_code) REFERENCES Topics(topic_id,subject_code))",
         "CREATE INDEX IF NOT EXISTS idx_plans_student_subject ON StudyPlans(student_id,subject_code,created_at)",
-    ]
+    ],
+    2: [
+        "CREATE TABLE IF NOT EXISTS Bookmarks (student_id INTEGER NOT NULL REFERENCES Students(student_id), topic_id TEXT NOT NULL REFERENCES Topics(topic_id), PRIMARY KEY(student_id,topic_id))"
+    ],
+    3: ["ALTER TABLE StudyPlans ADD COLUMN timer_started_at TEXT"],
 }
 
 
@@ -49,6 +53,7 @@ def connection(path: Path | str | None = None):
 def initialize(catalogs: list[dict], path: Path | str | None = None) -> None:
     """Apply additive, versioned migrations and upsert catalogue data, never history."""
     with connection(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute("CREATE TABLE IF NOT EXISTS SchemaMigrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
         applied = {row[0] for row in conn.execute("SELECT version FROM SchemaMigrations")}
         if any(version not in MIGRATIONS for version in applied):
@@ -81,6 +86,7 @@ def add_student(display_name: str, path=None) -> int:
     if not 1 <= len(name) <= 50:
         raise ValueError("Use a profile name with 1–50 characters.")
     with connection(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         if conn.execute("SELECT 1 FROM Students WHERE lower(display_name)=lower(?)", (name,)).fetchone():
             raise ValueError("That profile name already exists.")
         cursor = conn.execute("INSERT INTO Students(display_name,created_at) VALUES (?,?)", (name, now_utc()))
@@ -103,6 +109,23 @@ def topics(subject_code: str, path=None) -> list[dict]:
         return [json.loads(row[0]) for row in conn.execute("SELECT metadata_json FROM Topics WHERE subject_code=? ORDER BY rowid", (subject_code,))]
 
 
+def bookmarked_topics(student_id: int, path=None) -> list[dict]:
+    with connection(path) as conn:
+        rows = conn.execute(
+            "SELECT metadata_json FROM Topics JOIN Bookmarks USING(topic_id) WHERE student_id=? ORDER BY name",
+            (student_id,),
+        )
+        return [json.loads(row[0]) for row in rows]
+
+
+def set_bookmark(student_id: int, topic_id: str, saved: bool, path=None) -> None:
+    with connection(path) as conn:
+        if saved:
+            conn.execute("INSERT OR IGNORE INTO Bookmarks VALUES (?,?)", (student_id, topic_id))
+        else:
+            conn.execute("DELETE FROM Bookmarks WHERE student_id=? AND topic_id=?", (student_id, topic_id))
+
+
 def save_plan(student_id: int, plan: dict, request_key: str | None = None, path=None) -> str:
     if not plan.get("items"):
         raise ValueError("A plan with no feasible study blocks cannot be saved.")
@@ -120,13 +143,17 @@ def save_plan(student_id: int, plan: dict, request_key: str | None = None, path=
         raise ValueError("Study block sequence must match the saved learning order.")
     request_key = request_key or uuid4().hex
     with connection(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         previous = conn.execute("SELECT plan_id FROM StudyPlans WHERE student_id=? AND request_key=?", (student_id, request_key)).fetchone()
         if previous:
             return previous[0]
         plan_id = uuid4().hex
         saved_at = now_utc()
         payload = {**plan, "plan_id": plan_id, "created_at": saved_at}
-        conn.execute("INSERT INTO StudyPlans VALUES (?,?,?,?,?,?,?)", (plan_id, student_id, plan["subject_code"], saved_at, budget, request_key, json.dumps(payload, ensure_ascii=False)))
+        conn.execute(
+            "INSERT INTO StudyPlans(plan_id,student_id,subject_code,created_at,budget_minutes,request_key,payload_json) VALUES (?,?,?,?,?,?,?)",
+            (plan_id, student_id, plan["subject_code"], saved_at, budget, request_key, json.dumps(payload, ensure_ascii=False)),
+        )
         for index, item in enumerate(plan["items"], 1):
             conn.execute("INSERT INTO PlanItems(plan_id,subject_code,topic_id,sequence,payload_json) VALUES (?,?,?,?,?)", (plan_id, plan["subject_code"], item["topic_id"], index, json.dumps(item, ensure_ascii=False)))
         return plan_id
@@ -134,10 +161,11 @@ def save_plan(student_id: int, plan: dict, request_key: str | None = None, path=
 
 def get_plan(student_id: int, plan_id: str, path=None) -> dict | None:
     with connection(path) as conn:
-        row = conn.execute("SELECT payload_json FROM StudyPlans WHERE student_id=? AND plan_id=?", (student_id, plan_id)).fetchone()
+        row = conn.execute("SELECT payload_json,timer_started_at FROM StudyPlans WHERE student_id=? AND plan_id=?", (student_id, plan_id)).fetchone()
         if not row:
             return None
         plan = json.loads(row[0])
+        plan["timer_started_at"] = row["timer_started_at"]
         state = {row["topic_id"]: dict(row) for row in conn.execute("SELECT topic_id,status,actual_minutes,confidence_after,started_at,completed_at FROM PlanItems WHERE plan_id=? ORDER BY sequence", (plan_id,))}
         for item in plan["items"]:
             item.update(state[item["topic_id"]])
@@ -155,6 +183,16 @@ def list_plans(student_id: int, subject_code: str | None = None, path=None) -> l
         return [dict(row) for row in conn.execute(sql, args)]
 
 
+def start_plan_timer(student_id: int, plan_id: str, path=None) -> str | None:
+    with connection(path) as conn:
+        row = conn.execute(
+            """UPDATE StudyPlans SET timer_started_at=COALESCE(timer_started_at,?)
+            WHERE student_id=? AND plan_id=? RETURNING timer_started_at""",
+            (now_utc(), student_id, plan_id),
+        ).fetchone()
+        return row["timer_started_at"] if row else None
+
+
 def _owned_item(conn, student_id: int, plan_id: str, topic_id: str):
     row = conn.execute("SELECT i.* FROM PlanItems i JOIN StudyPlans p USING(plan_id) WHERE p.student_id=? AND i.plan_id=? AND i.topic_id=?", (student_id, plan_id, topic_id)).fetchone()
     if row is None:
@@ -162,11 +200,28 @@ def _owned_item(conn, student_id: int, plan_id: str, topic_id: str):
     return row
 
 
+def set_topic_completed(student_id: int, plan_id: str, topic_id: str, completed: bool, path=None) -> None:
+    with connection(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        item = _owned_item(conn, student_id, plan_id, topic_id)
+        if completed and item["status"] != "completed":
+            conn.execute(
+                "UPDATE PlanItems SET status='completed',completed_at=? WHERE plan_id=? AND topic_id=?",
+                (now_utc(), plan_id, topic_id),
+            )
+        elif not completed and item["status"] == "completed":
+            conn.execute(
+                """UPDATE PlanItems SET status=CASE WHEN started_at IS NULL THEN 'planned' ELSE 'in_progress' END,
+                completed_at=NULL,actual_minutes=NULL,confidence_after=NULL WHERE plan_id=? AND topic_id=?""",
+                (plan_id, topic_id),
+            )
+
+
 def start_session(student_id: int, plan_id: str, topic_id: str, path=None) -> None:
     with connection(path) as conn:
         item = _owned_item(conn, student_id, plan_id, topic_id)
         if item["status"] == "planned":
-            conn.execute("UPDATE PlanItems SET status='in_progress',started_at=? WHERE plan_id=? AND topic_id=?", (now_utc(), plan_id, topic_id))
+            conn.execute("UPDATE PlanItems SET status='in_progress',started_at=? WHERE plan_id=? AND topic_id=? AND status='planned'", (now_utc(), plan_id, topic_id))
 
 
 def complete_session(student_id: int, plan_id: str, topic_id: str, actual_minutes: int, confidence_after: int | None = None, path=None) -> bool:
@@ -179,8 +234,8 @@ def complete_session(student_id: int, plan_id: str, topic_id: str, actual_minute
         if item["status"] == "completed":
             return False
         timestamp = now_utc()
-        conn.execute("UPDATE PlanItems SET status='completed',actual_minutes=?,confidence_after=?,started_at=COALESCE(started_at,?),completed_at=? WHERE plan_id=? AND topic_id=?", (actual_minutes, confidence_after, timestamp, timestamp, plan_id, topic_id))
-        return True
+        updated = conn.execute("UPDATE PlanItems SET status='completed',actual_minutes=?,confidence_after=?,started_at=COALESCE(started_at,?),completed_at=? WHERE plan_id=? AND topic_id=? AND status!='completed'", (actual_minutes, confidence_after, timestamp, timestamp, plan_id, topic_id))
+        return updated.rowcount == 1
 
 
 def activity(student_id: int, subject_code: str | None = None, path=None) -> list[dict]:
@@ -190,7 +245,7 @@ def activity(student_id: int, subject_code: str | None = None, path=None) -> lis
         if subject_code:
             sql += " AND p.subject_code=?"
             args.append(subject_code)
-        sql += " ORDER BY i.completed_at DESC"
+        sql += " ORDER BY i.completed_at DESC,p.rowid DESC,i.sequence"
         result = []
         for row in conn.execute(sql, args):
             item = dict(row)
