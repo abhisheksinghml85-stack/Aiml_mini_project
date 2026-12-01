@@ -245,7 +245,7 @@ def build_notes(
 ) -> dict:
     """Create a complete, time-aware study pack from authored material.
 
-    Auto aims for 150–250 words at 1–7 minutes, 300–450 at 8–19 minutes,
+    Auto aims for up to 140 words at 1 minute, 150–250 at 2–7 minutes, 300–450 at 8–19 minutes,
     and 450–650 at 20+ minutes when the catalogue contains enough material.
     Complete explanations/examples are preserved rather than cut mid-sentence.
     Explicit detailed mode includes all provided support, regardless of time.
@@ -278,9 +278,12 @@ def build_notes(
         worked = {}
 
     detailed = detail_level == "detailed"
+    one_minute_review = minutes == 1 and not detailed
+    if one_minute_review:
+        worked = {}
     tier = "detailed" if detailed else "quick" if detail_level == "quick" or minutes <= 7 else "focused" if minutes < 20 else "full"
     caps = {"quick": 250, "focused": 450, "full": 650, "detailed": None}
-    cap = caps[tier]
+    cap = 140 if one_minute_review else caps[tier]
     point_limit = {"quick": 4, "focused": 6, "full": 8, "detailed": len(builtin_points) + 8}[tier]
     explanation_limit = {"quick": 1, "focused": 2, "full": len(explanations), "detailed": len(explanations)}[tier]
     practice_limit = {"quick": 1, "focused": 2, "full": len(practice), "detailed": len(practice)}[tier]
@@ -288,7 +291,7 @@ def build_notes(
     notes = {
         "source": "Built-in notes", "source_name": "Built-in catalogue",
         "support_source": "Built-in catalogue", "summary": _plain(topic.get("summary")),
-        "bullets": [], "example": "" if worked else _plain(topic.get("example")),
+        "bullets": [], "example": "" if worked or one_minute_review else _plain(topic.get("example")),
         "check_question": "", "check_answer": "", "remember": "",
         "explanations": [], "worked_example": worked, "common_mistakes": [],
         "practice_questions": [], "recap": [], "formulas": [],
@@ -303,7 +306,7 @@ def build_notes(
             return False
         return True
 
-    if explanations:
+    if explanations and not one_minute_review:
         add("explanations", explanations[0], required=True)
     pdf_points = []
     if pdf_document is not None:
@@ -337,6 +340,8 @@ def build_notes(
             add("formulas", formula)
         if original_points and len(notes["bullets"]) < point_limit:
             add("bullets", original_points[0], required=not notes["bullets"])
+        if one_minute_review and explanations:
+            add("explanations", explanations[0])
         # Lower confidence favours explanations; higher confidence favours practice.
         extra_explanations = explanations[1:explanation_limit]
         first_practice = practice[:1]

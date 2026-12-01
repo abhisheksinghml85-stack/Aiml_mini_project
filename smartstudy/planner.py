@@ -89,6 +89,8 @@ def build_plan(
     confidence: dict[str, int],
     budget_minutes: int,
     known_prerequisites: bool = False,
+    *,
+    allow_quick_review: bool = False,
 ) -> dict:
     """Create a deterministic, prerequisite-aware revision plan.
 
@@ -98,6 +100,8 @@ def build_plan(
     The scheduler first fits complete minimum-size topic/dependency groups,
     then fits useful remaining prerequisite blocks, then distributes spare
     minutes. This is a transparent heuristic, not an optimal scheduling claim.
+    An interactive session can opt into a short overview of a requested topic
+    when a full topic and prerequisite group cannot fit.
     """
     budget = _positive_integer(budget_minutes, "Study time", MAX_STUDY_MINUTES)
     if not isinstance(known_prerequisites, bool):
@@ -187,6 +191,12 @@ def build_plan(
                 allocated[key] = minimum[key]
                 remaining_minutes -= minimum[key]
 
+    quick_topic = None
+    if allow_quick_review and selected.isdisjoint(allocated):
+        quick_topic = min(selected, key=rank)
+        allocated = {quick_topic: min(budget, desired[quick_topic])}
+        remaining_minutes = budget - allocated[quick_topic]
+
     # Distribute whole spare minutes; requested topics get more weight than
     # prerequisite refreshers. Stop at configured duration-based targets.
     while remaining_minutes:
@@ -209,7 +219,9 @@ def build_plan(
         topic = by_id[key]
         minutes = allocated[key]
         rating = confidence.get(key) if key in selected else None
-        if key in selected:
+        if key == quick_topic:
+            reason = "Short overview of your selected topic. Review its prerequisites in a longer session."
+        elif key in selected:
             reason = (
                 f"Self-rated confidence {rating}/5 and configured difficulty "
                 f"{topic['difficulty']}/5 determine priority."
@@ -256,6 +268,8 @@ def build_plan(
     ]
     if known_prerequisites:
         assumptions.append("You marked unselected prerequisites as already familiar. They are not allocated study time.")
+    elif quick_topic:
+        assumptions.append("The time budget fits a quick overview. Prerequisite refreshers are deferred.")
     else:
         assumptions.append("Unrated prerequisite topics receive brief refreshers; their confidence stays unassessed.")
     return {

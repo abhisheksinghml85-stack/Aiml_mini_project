@@ -60,6 +60,7 @@ def go(page: str):
 
 def switch_subject(code: str):
     st.session_state["active_subject"] = code
+    go("Topic library")
 
 
 def open_notes(plan_id: str, topic_id: str):
@@ -222,35 +223,37 @@ def render_subject_cards(subjects: list[dict]):
     for column, record in zip(st.columns(len(subjects)), subjects):
         code = record["subject_code"]
         with column, st.container(key=f"subject_{code}"):
-            st.html(f"""
-                <div class="subject-tile" aria-hidden="true">
-                  <span class="subject-icon">{icon(SUBJECT_ICONS[code])}</span>
-                  <span><strong>{html.escape(code)}</strong><small>{record["topic_count"]} Topics</small></span>
-                  {icon("chevron_right")}
-                </div>
-            """)
-            st.button(record["name"], key=f"choose_{code}", on_click=switch_subject, args=(code,), width="stretch")
+            st.button(
+                f"**{code}**  \n{record['topic_count']} Topics",
+                icon=f":material/{SUBJECT_ICONS[code]}:", help=record["name"],
+                key=f"choose_{code}", on_click=switch_subject, args=(code,), width="stretch",
+            )
 
 
 def sync_hour_entry():
     st.session_state["study_hours"] = round(st.session_state["study_budget"] / 60, 2)
 
 
-def sync_minute_entry():
-    st.session_state["study_budget"] = max(1, round(st.session_state["study_hours"] * 60))
-
-
-def time_picker():
+def time_unit_picker():
     st.session_state.setdefault("study_budget", 45)
     st.session_state.setdefault("study_hours", 0.75)
-    with st.container(key="study_time_fields"):
-        units, amount = st.columns([1.12, 1], gap="small")
-        unit = units.selectbox("Study time", ["Minutes", "Hours"], key="time_unit", on_change=sync_hour_entry)
+    return st.selectbox("Study time", ["Minutes", "Hours"], key="time_unit", on_change=sync_hour_entry)
+
+
+def session_time_form(unit: str, has_topics: bool):
+    with st.form("study_session", border=False):
+        amount, action = st.columns([1, 2], vertical_alignment="bottom", gap="small")
         if unit == "Hours":
-            amount.number_input("Hours", 0.02, MAX_STUDY_MINUTES / 60, step=0.25, format="%.2f", key="study_hours", on_change=sync_minute_entry)
+            hours = amount.number_input("Hours", 0.02, MAX_STUDY_MINUTES / 60, step=0.01, format="%.2f", key="study_hours")
+            budget = max(1, round(hours * 60))
         else:
-            amount.number_input("Minutes", 1, MAX_STUDY_MINUTES, step=5, key="study_budget")
-    return st.session_state["study_budget"]
+            budget = amount.number_input("Minutes", 1, MAX_STUDY_MINUTES, step=1, key="study_budget")
+        start = action.form_submit_button(
+            "Start Study", type="primary", icon=":material/play_arrow:", key="generate_plan", disabled=not has_topics,
+        )
+    if start and unit == "Hours":
+        st.session_state["study_budget"] = budget
+    return budget, start
 
 
 def render_desk(subjects: list[dict], student_id: int, profile: str):
@@ -275,8 +278,8 @@ def render_desk(subjects: list[dict], student_id: int, profile: str):
             placeholder="Select topics…", max_selections=12,
         )
         with time_col:
-            budget = time_picker()
-        start = st.button("Start Study", type="primary", icon=":material/play_arrow:", key="generate_plan", disabled=not selected)
+            unit = time_unit_picker()
+        budget, start = session_time_form(unit, bool(selected))
         with st.expander("Study options"):
             known = st.checkbox("I already know the prerequisite basics", key=f"known_{student_id}_{subject}")
             depth = st.selectbox("Note detail", list(NOTE_DEPTH), format_func=NOTE_DEPTH.get, key=f"notes_depth_{student_id}_{subject}")
@@ -296,10 +299,7 @@ def render_desk(subjects: list[dict], student_id: int, profile: str):
         try:
             with left, st.spinner("Preparing your notes…"):
                 document = parse_pdf(upload.getvalue(), upload.name) if upload is not None else None
-                plan = build_plan(topics, selected, confidence, budget, known_prerequisites=known)
-                if not plan["items"]:
-                    st.warning("There is not enough time for a study block. Try at least 5 minutes or choose a shorter topic.")
-                    return
+                plan = build_plan(topics, selected, confidence, budget, known_prerequisites=known, allow_quick_review=True)
                 for item in plan["items"]:
                     item["notes"] = build_notes(by_id[item["topic_id"]], item["minutes"], item["confidence"], document, detail_level=depth)
                 plan.update(
@@ -317,6 +317,7 @@ def render_desk(subjects: list[dict], student_id: int, profile: str):
 
 
 def render_library(subject: str, student_id: int):
+    st.caption("Choose a topic to set its study time.")
     topics = db.topics(subject)
     col1, col2 = st.columns([2, 1])
     query = col1.text_input("Search topics", placeholder="Topic name or abbreviation", key=f"library_search_{subject}")
@@ -332,7 +333,7 @@ def render_library(subject: str, student_id: int):
             left, right = st.columns([4, 1])
             left.subheader(topic["name"])
             left.caption(topic["unit"])
-            right.button("Add to session", key=f"add_{topic['id']}", on_click=choose_topic, args=(student_id, subject, topic["id"]), width="stretch")
+            right.button("Choose topic", key=f"add_{topic['id']}", on_click=choose_topic, args=(student_id, subject, topic["id"]), width="stretch")
             st.write(topic["summary"])
             with st.expander("Read topic notes"):
                 preview = build_notes(topic, topic["full_minutes"], 3, detail_level="detailed")
@@ -372,7 +373,7 @@ def render_plan(plan: dict, student_id: int):
     plan_id = plan["plan_id"]
     items = plan["items"]
     completed = sum(item["status"] == "completed" for item in items)
-    st.caption(f"{duration(plan['allocated_minutes'])} planned · {completed} of {len(items)} topics completed")
+    st.caption(f"{duration(plan['budget_minutes'])} session · {duration(plan['allocated_minutes'])} planned for topics · {completed} of {len(items)} completed")
     if any(item["notes"].get("content_version", 1) < 3 for item in items):
         st.info("This plan uses its saved earlier notes. Adjust inputs to create a plan with the current notes.")
     for item in items:
@@ -433,28 +434,31 @@ def render_notes(plan: dict, student_id: int):
     item = items[topic_id]
     if item["status"] == "planned":
         db.start_session(student_id, plan_id, topic_id)
-        item = next(row for row in db.get_plan(student_id, plan_id)["items"] if row["topic_id"] == topic_id)
+        plan = db.get_plan(student_id, plan_id)
+        items = {row["topic_id"]: row for row in plan["items"]}
+        item = items[topic_id]
     completed = item["status"] == "completed"
+    unfinished = [key for key, row in items.items() if row["status"] != "completed"]
     notes = item["notes"]
     main, side = st.columns([2.5, 1], gap="medium")
     with side, st.container(border=True, key="session_panel"):
-        st.subheader("Study session")
-        if not completed and item.get("started_at"):
-            deadline = datetime.fromisoformat(item["started_at"]) + timedelta(minutes=item["minutes"])
+        st.subheader(f"{duration(plan['budget_minutes'])} study session")
+        starts = [datetime.fromisoformat(row["started_at"]) for row in items.values() if row.get("started_at")]
+        if unfinished and starts:
+            deadline = min(starts) + timedelta(minutes=plan["budget_minutes"])
             if seconds_until(deadline):
                 live_timer(deadline)
             else:
                 timer_display(0)
-        st.caption(f"{duration(item['minutes'])} · {notes['note_level']}")
+        st.caption(f"{duration(item['minutes'])} for this topic · {notes['note_level']}")
         key = f"complete_topic_{plan_id}_{topic_id}"
         st.session_state[key] = completed
         st.checkbox("Mark topic complete", key=key, on_change=change_completion, args=(student_id, plan_id, topic_id, key))
         if error := st.session_state.pop("completion_error", None):
             safe_error(error)
         if completed:
-            next_topic = next((key for key, row in items.items() if key != topic_id and row["status"] != "completed"), None)
-            if next_topic:
-                st.button("Next topic", type="primary", on_click=open_notes, args=(plan_id, next_topic), width="stretch")
+            if unfinished:
+                st.button("Next topic", type="primary", on_click=open_notes, args=(plan_id, unfinished[0]), width="stretch")
             else:
                 st.button("View progress", on_click=go, args=("My progress",), width="stretch")
     with main, st.container(border=True, key="note_reader"):

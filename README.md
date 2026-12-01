@@ -2,14 +2,14 @@
 
 **A simple, explainable study assistant for DBMS, Operating Systems, Computer Networks and Machine Learning.**
 
-On the StudyDesk dashboard, choose a subject, select topics, and enter the time you have in minutes or hours. Select **Start Study** to open your first topic with a live countdown and notes sized to its study block. Tick **Mark topic complete** to add it to Progress. You can add a PDF from Quick Access or use the built-in notes offline.
+On the StudyDesk dashboard, open a subject card to browse topics, or select topics directly in **Create Study Session**. Enter the time you have in minutes or hours. **Start Study** opens your first topic and starts a live countdown for the full time you entered. Notes are sized to each topic's study block, and very short sessions can start with a quick overview. Tick **Mark topic complete** to add it to Progress. You can add a PDF from Quick Access or use the built-in notes offline.
 
 ## What's new in 2.1
 
 - A StudyDesk dashboard with a navy sidebar, pastel subject cards and quick access to notes and PDFs.
 - Expanded topic material: explanations, worked examples with steps, common mistakes, answered practice questions, formulas where useful, and a final recap.
 - Three note-depth options: **Match my time**, **Quick revision**, and **More detailed**.
-- A live topic countdown, a completion checkbox, and a Progress page listing completed topics.
+- A live session countdown, a completion checkbox, and a Progress page listing completed topics.
 - Complete HTML and Markdown exports. The HTML pack uses a dark screen theme and a light print theme for saving as PDF.
 
 ### Update your existing copy
@@ -132,7 +132,7 @@ difficulty = (configured_difficulty - 1) / 4
 priority = 0.75 × need + 0.25 × difficulty
 ```
 
-Prerequisites inherit the urgency of their selected dependents. The planner validates the dependency graph, tries to fit complete topic/prerequisite groups, then allocates useful remaining foundation blocks. The minimum selected-topic block is five minutes; a prerequisite refresher normally starts at three minutes. These are minimum revision blocks, not a claim to teach an entire subject in a few minutes. Configured smaller topic durations remain respected.
+Prerequisites inherit the urgency of their selected dependents. The planner validates the dependency graph, tries to fit complete topic and prerequisite groups, then allocates remaining time to foundation blocks. The standard minimum is five minutes for a selected topic and three minutes for a prerequisite refresher. When none of the selected topics fit, the app uses the available time for an overview of one selected topic. Configured smaller topic durations remain respected.
 
 Spare minutes are distributed toward configured duration targets, with more emphasis on the selected topics. Every block is divided into learning, practice and recall. Their minutes sum exactly to the block duration. The total allocation never exceeds the supplied budget; unused time and deferred topics are shown explicitly. The algorithm is a deterministic heuristic, not a guarantee of an optimal schedule.
 

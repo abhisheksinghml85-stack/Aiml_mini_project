@@ -80,6 +80,19 @@ class StudyAppTests(unittest.TestCase):
                 self.assertTrue(all(any(option.startswith(topic["name"]) for topic in subject_topics) for option in picker.options))
                 self.assertTrue(self.app.button(key="generate_plan").disabled)
 
+    def test_dashboard_cards_open_their_subject_and_prefill_chosen_topic(self):
+        for code in ("DBMS", "OS", "CN", "ML"):
+            with self.subTest(subject=code):
+                self.app.button(key=f"choose_{code}").click().run()
+                self.assert_clean()
+                self.assertEqual(self.app.session_state["page"], "Topic library")
+                self.assertEqual(self.app.selectbox(key="active_subject").value, code)
+                first_topic = db.topics(code)[0]
+                self.app.button(key=f"add_{first_topic['id']}").click().run()
+                self.assert_clean()
+                self.assertEqual(self.app.multiselect(key=f"topics_1_{code}").value, [first_topic["id"]])
+                self.assertFalse(self.app.button(key="generate_plan").disabled)
+
     def test_generate_without_pdf_saves_real_input_and_notes(self):
         plan, target = self.generate_plan(minutes=30, confidence=2)
         self.assertEqual(self.app.session_state["page"], "Notes")
@@ -132,7 +145,8 @@ class StudyAppTests(unittest.TestCase):
         self.assert_clean()
         long = db.get_plan(1, self.app.session_state["active_plan_id"])
         self.assertEqual(long["budget_minutes"], 90)
-        self.assertLessEqual(long["allocated_minutes"], 90)
+        self.assertLess(long["allocated_minutes"], 90)
+        self.assertIn("1 hr 30 min study session", [title.value for title in self.app.subheader])
         self.assertEqual(long["items"][0]["topic_id"], target["id"])
         self.assertEqual(short["items"][0]["notes"]["note_level"], "Quick revision")
         self.assertEqual(long["items"][0]["notes"]["note_level"], "Fuller study notes")
@@ -195,15 +209,19 @@ class StudyAppTests(unittest.TestCase):
         self.assertIn(target["id"], self.app.multiselect(key="topics_1_DBMS").value)
         self.assertFalse(self.app.button(key="generate_plan").disabled)
 
-    def test_tiny_budget_gives_feedback_without_fake_saved_plan(self):
-        target = next(topic for topic in db.topics("DBMS") if not topic["prerequisites"])
+    def test_tiny_budget_starts_requested_topic_as_a_quick_review(self):
+        target = next(topic for topic in db.topics("DBMS") if "Boyce" in topic["name"])
         self.app.multiselect(key="topics_1_DBMS").set_value([target["id"]]).run()
         self.app.number_input(key="study_budget").set_value(1)
         self.app.button(key="generate_plan").click().run()
         self.assert_clean()
-        self.assertEqual(self.app.session_state["page"], "Study desk")
-        self.assertTrue(any("not enough time" in message.value for message in self.app.warning))
-        self.assertEqual(db.list_plans(1), [])
+        self.assertEqual(self.app.session_state["page"], "Notes")
+        plan = db.get_plan(1, self.app.session_state["active_plan_id"])
+        self.assertEqual(plan["budget_minutes"], 1)
+        self.assertEqual([(item["topic_id"], item["minutes"]) for item in plan["items"]], [(target["id"], 1)])
+        self.assertIn("1 min study session", [title.value for title in self.app.subheader])
+        self.assertEqual(plan["items"][0]["notes"]["note_level"], "Quick revision")
+        self.assertEqual(plan["items"][0]["notes"]["estimated_reading_minutes"], 1)
 
     def test_pdf_upload_generates_saved_cited_notes(self):
         pdf_text = (
