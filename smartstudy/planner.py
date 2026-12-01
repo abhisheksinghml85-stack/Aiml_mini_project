@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 
 MAX_STUDY_MINUTES = 1440
+FULL_MATERIAL_MINUTES = 40
 
 
 def _positive_integer(value: object, label: str, maximum: int | None = None) -> int:
@@ -91,6 +92,7 @@ def build_plan(
     known_prerequisites: bool = False,
     *,
     rapid_review: bool = False,
+    cover_full_material: bool = False,
 ) -> dict:
     """Create a deterministic, prerequisite-aware revision plan.
 
@@ -165,6 +167,8 @@ def build_plan(
         full = by_id[key]["full_minutes"]
         factor = (1.15 - 0.10 * (confidence[key] - 1)) if key in selected else 0.50
         desired[key] = max(minimum[key], math.ceil(full * factor))
+        if cover_full_material and key in selected:
+            desired[key] = max(desired[key], full, FULL_MATERIAL_MINUTES)
 
     allocated: dict[str, int] = {}
     remaining_minutes = budget

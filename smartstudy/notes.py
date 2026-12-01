@@ -14,6 +14,7 @@ from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from smartstudy.planner import FULL_MATERIAL_MINUTES
 
 MAX_PDF_BYTES = 20 * 1024 * 1024
 MAX_PDF_PAGES = 180
@@ -236,6 +237,26 @@ def _content_words(notes: dict) -> int:
     return sum(_word_count(text) for text in texts)
 
 
+def practice_set(notes: dict, topic: dict | None = None) -> list[dict]:
+    """Keep saved questions and fill short sets from the authored catalogue."""
+    if "practice_set" in notes:
+        return notes["practice_set"]
+
+    questions = {}
+    for source in (notes, topic or {}):
+        rows = _structured_rows(source, "practice_questions", ("question", "answer"))
+        if source.get("check_question") and source.get("check_answer"):
+            rows.append({"question": source["check_question"], "answer": source["check_answer"]})
+        target = max(2, len(rows)) if source is notes else 2
+        for row in rows:
+            questions.setdefault(_normalized(row["question"]), row)
+            if len(questions) >= target:
+                break
+        if len(questions) >= 2:
+            break
+    return list(questions.values())
+
+
 def build_notes(
     topic: dict,
     minutes: int,
@@ -246,7 +267,8 @@ def build_notes(
     """Create a complete, time-aware study pack from authored material.
 
     Auto selects essentials at 1–4 minutes, up to about 250 words at 5–7
-    minutes, 450 at 8–19 minutes, and 650 at 20+ minutes.
+    minutes, 450 at 8–19 minutes, and 650 at 20–39 minutes. From 40
+    minutes it includes all available authored sections.
     Complete explanations/examples are preserved rather than cut mid-sentence.
     Explicit detailed mode includes all provided support, regardless of time.
     PDF excerpts retain their own source and page; support remains built-in.
@@ -277,7 +299,7 @@ def build_notes(
     if not worked or not all((worked["problem"], worked["steps"], worked["answer"])):
         worked = {}
 
-    detailed = detail_level == "detailed"
+    detailed = detail_level == "detailed" or (detail_level == "auto" and minutes >= FULL_MATERIAL_MINUTES)
     essentials = detail_level == "auto" and minutes <= 4
     tier = "detailed" if detailed else "quick" if detail_level == "quick" or minutes <= 7 else "focused" if minutes < 20 else "full"
     caps = {"quick": 250, "focused": 450, "full": 650, "detailed": None}
@@ -298,6 +320,8 @@ def build_notes(
     }
     if essentials:
         notes.update(note_level="Essentials", worked_example={}, example="")
+    elif detailed and detail_level == "auto":
+        notes["note_level"] = "Full topic notes"
 
     def add(field: str, value: object, required: bool = False) -> bool:
         notes[field].append(value)
@@ -394,7 +418,7 @@ def build_notes(
             "No sufficiently close, readable topic match was found in the processed PDF text. "
             "Built-in notes are shown instead; a relevant text-based chapter may give better results."
         )
-    if detailed:
+    if detail_level == "detailed":
         notice += " More detailed includes all available built-in sections regardless of the scheduled block; extra reading and practice may need more time."
     elif cap is not None and _content_words(notes) > cap:
         notice += " A complete explanation or worked example was retained rather than cut short, so this pack exceeds the usual length for this setting."
@@ -407,4 +431,5 @@ def build_notes(
         "built_in_points": sum(point["page"] is None for point in notes["bullets"]),
         "built_in_explanations": len(notes["explanations"]),
     }
+    notes["practice_set"] = practice_set(notes, topic)
     return notes

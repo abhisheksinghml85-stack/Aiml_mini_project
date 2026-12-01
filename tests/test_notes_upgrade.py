@@ -138,7 +138,7 @@ class RichExportTests(unittest.TestCase):
                 self.assertIn(section["heading"], output)
             self.assertIn("Worked example", output)
             self.assertIn("Common mistakes", output)
-            self.assertIn("Practice with answers", output)
+            self.assertLess(output.index("Practice Set"), output.index("Answers", output.index("Practice Set")))
             self.assertIn("Final recap", output)
             self.assertIn("Dependency test", output)
             self.assertIn("unit.pdf, p. 9", output)

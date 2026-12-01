@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 SUBJECT_ORDER = ("DBMS", "OS", "CN", "ML")
+SEARCH_WORD = re.compile(r"[^\W_]+")
 
 
 def load_catalog(directory: Path = DATA_DIR) -> list[dict]:
@@ -80,11 +82,26 @@ def validate_catalog(catalog: dict) -> None:
 
 
 def search_topics(topics: list[dict], query: str = "", unit: str = "All units") -> list[dict]:
-    """Case-insensitive search over names, abbreviations, units and aliases."""
-    words = query.casefold().strip().split()
+    """Match partial names, aliases and units, ranking the closest name first."""
+    candidates = topics if unit == "All units" else [topic for topic in topics if topic["unit"] == unit]
+    words = SEARCH_WORD.findall(query.casefold())
+    if not words:
+        return list(candidates) if not query.strip() else []
+    phrase = " ".join(words)
+    compact = "".join(words)
     found = []
-    for topic in topics:
-        haystack = " ".join([topic["name"], topic["unit"], *topic["aliases"]]).casefold()
-        if (unit == "All units" or topic["unit"] == unit) and all(word in haystack for word in words):
-            found.append(topic)
-    return found
+    for topic in candidates:
+        names = [" ".join(SEARCH_WORD.findall(name.casefold())) for name in [topic["name"], *topic["aliases"]]]
+        tokens = " ".join([*names, topic["unit"].casefold()]).split()
+        if phrase in names:
+            rank = 0
+        elif any(name.startswith(phrase) or name.replace(" ", "").startswith(compact) for name in names):
+            rank = 1
+        elif all(any(token.startswith(word) for token in tokens) for word in words):
+            rank = 2
+        elif all(any(word in token for token in tokens) for word in words):
+            rank = 3
+        else:
+            continue
+        found.append((rank, topic))
+    return [topic for _, topic in sorted(found, key=lambda match: match[0])]

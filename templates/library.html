@@ -10,9 +10,16 @@
 </nav>
 <section class="panel filter-panel">
   <h2>{{ subject.name }}</h2>
-  <form class="filter-form" method="get" action="{{ url_for('library') }}">
+  <form class="filter-form" id="library-filter" method="get" action="{{ url_for('library') }}" data-suggestions-url="{{ url_for('topic_suggestions', code=subject.subject_code) }}">
     <input type="hidden" name="subject" value="{{ subject.subject_code }}">
-    <label>Search topics<input type="search" name="q" value="{{ query }}" placeholder="Name or abbreviation"></label>
+    <div class="library-search">
+      <label for="library-query">Search topics</label>
+      <input id="library-query" type="search" name="q" value="{{ query }}" placeholder="Name or abbreviation" autocomplete="off" aria-controls="library-suggestions">
+      <div id="library-suggestions" class="topic-popup" role="group" aria-label="Topic suggestions" hidden>
+        <div class="topic-options"></div>
+        <p class="muted library-suggestion-status" role="status" hidden></p>
+      </div>
+    </div>
     <label>Unit<select name="unit">
       <option>All units</option>
       {% for choice in units %}<option {% if unit == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
@@ -37,7 +44,7 @@
     <p>{{ topic.summary }}</p>
     <div class="action-row">
       <a class="button secondary small" href="{{ url_for('topic_notes', code=topic.subject, topic_id=topic.id) }}">Read notes</a>
-      <a class="button secondary small" href="{{ url_for('home', subject=topic.subject, topic=topic.id) }}#session-title">Add to plan</a>
+      <a class="button secondary small" href="{{ url_for('setup_study', subject=topic.subject, topic=topic.id) }}">Select topic</a>
     </div>
   </article>
   {% endfor %}

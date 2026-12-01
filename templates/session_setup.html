@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="session-setup">
+  <header class="page-heading">
+    <a class="back-link" href="{{ url_for('library', subject=subject) }}">Subjects</a>
+    <h1 id="session-title">Create Study Session</h1>
+  </header>
+  {% include 'session_form.html' %}
+</div>
+{% endblock %}

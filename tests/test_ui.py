@@ -55,6 +55,8 @@ class StudyDeskTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Create Study Session", response.data)
         self.assertIn(b'id="start-study" disabled', response.data)
+        self.assertIn(b'id="topic-search"', response.data)
+        self.assertIn(b'name="time_value" value=""', response.data)
         for subject in db.subjects(self.database):
             self.assertIn(f'{subject["topic_count"]} Topics'.encode(), response.data)
         self.assertEqual(db.list_plans(1, path=self.database), [])
@@ -144,17 +146,47 @@ class StudyDeskTests(TestCase):
     def test_topic_search_by_alias_and_add_to_plan(self):
         response = self.client.get("/subjects?subject=DBMS&q=BCNF")
         self.assertIn(self.bcnf["name"].encode(), response.data)
-        selected = self.client.get(f'/?subject=DBMS&topic={self.bcnf["id"]}')
+        self.assertIn(b"/study/new?subject=DBMS", response.data)
+        selected = self.client.get(f'/study/new?subject=DBMS&topic={self.bcnf["id"]}')
+        self.assertIn(b'<h1 id="session-title">Create Study Session</h1>', selected.data)
         self.assertIn(f'"selected": ["{self.bcnf["id"]}"]'.encode(), selected.data)
+        self.assertNotIn(b'class="study-banner"', selected.data)
+        invalid = self.submit_plan(time_value="0", standalone="yes")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn(b'<h1 id="session-title">Create Study Session</h1>', invalid.data)
+
+    def test_subject_suggestions_find_partial_topic_across_units(self):
+        expected = {"name": "K Means Clustering", "unit": "Unsupervised Learning"}
+        for query in ("k mean", "k-mea", "kmeans"):
+            with self.subTest(query=query):
+                response = self.client.get("/api/subjects/ML/suggestions", query_string={"q": query})
+                self.assertEqual(response.json[0], expected)
+        self.assertEqual(self.client.get("/api/subjects/ML/suggestions?q=xyzzy").json, [])
+        selected = self.client.get("/subjects", query_string={"subject": "ML", "q": expected["name"], "unit": expected["unit"]})
+        self.assertIn(b"K Means Clustering", selected.data)
+        self.assertNotIn(b"Introduction to Machine Learning", selected.data)
 
     def test_invalid_time_and_wrong_subject_are_rejected_without_saving(self):
         response = self.submit_plan(time_value="0")
         self.assertEqual(response.status_code, 400)
         self.assertIn(b"between 1 minute and 24 hours", response.data)
         self.assertEqual(self.submit_plan(time_value="25", time_unit="hours").status_code, 400)
+        self.assertEqual(self.submit_plan(time_value="24.0001", time_unit="hours").status_code, 400)
+        self.assertEqual(self.submit_plan(time_value="1441").status_code, 400)
         response = self.submit_plan(subject="ML")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(db.list_plans(1, path=self.database), [])
+
+    def test_maximum_duration_includes_full_material_for_selected_topic(self):
+        short_plan = self.load_plan(self.submit_plan(time_value="12"))
+        long_plan = self.load_plan(self.submit_plan(time_value="24", time_unit="hours"))
+        short_block = next(item for item in short_plan["items"] if item["topic_id"] == self.bcnf["id"])
+        long_block = next(item for item in long_plan["items"] if item["topic_id"] == self.bcnf["id"])
+        self.assertEqual(long_plan["budget_minutes"], 1440)
+        self.assertEqual(long_block["notes"]["note_level"], "Full topic notes")
+        self.assertGreater(long_block["notes"]["word_count"], short_block["notes"]["word_count"])
+        self.assertEqual(long_block["notes"]["explanations"], self.bcnf["explanations"])
+        self.assertEqual(long_block["notes"]["practice_questions"], self.bcnf["practice_questions"])
 
     def test_pdf_upload_renders_source_and_original_page(self):
         sentence = "BCNF requires every determinant in a nontrivial functional dependency to be a superkey."
@@ -193,6 +225,31 @@ class StudyDeskTests(TestCase):
         response = self.client.get(f'/plans/{plan["plan_id"]}/notes')
         self.assertIn(b"Key ideas", response.data)
         self.assertNotIn(b"Worked example", response.data)
+        self.assertGreaterEqual(len(block["notes"]["practice_set"]), 2)
+        self.assertLess(response.data.index(b"Key ideas"), response.data.index(b"Practice Set"))
+        self.assertLess(response.data.index(b"Practice Set"), response.data.index(b"<summary>Answers</summary>"))
+
+    def test_progress_includes_pending_topics_and_deletes_only_owned_session(self):
+        plan = self.load_plan(self.submit_plan(self.topics[:2], time_value="7"))
+        other_plan = self.load_plan(self.submit_plan(time_value="6"))
+        first, second = plan["items"]
+        identifier = plan["plan_id"]
+        self.post(f'/plans/{identifier}/notes/{first["topic_id"]}/session', {"completed": "yes"})
+        history = self.client.get("/plans")
+        self.assertIn(b"1 completed", history.data)
+        self.assertIn(b"2 pending", history.data)
+        self.assertIn(second["name"].encode(), history.data)
+
+        route = f"/plans/{identifier}/delete"
+        self.assertEqual(self.client.post(route).status_code, 400)
+        self.post("/settings", {"action": "create", "display_name": "Different learner"})
+        self.assertEqual(self.post(route, {}).status_code, 404)
+        self.post("/settings", {"action": "switch", "profile": "1"})
+        deleted = self.post(route, {"subject_filter": "DBMS"}, follow_redirects=True)
+        self.assertIn(b"Study session deleted.", deleted.data)
+        self.assertIn(b"1 pending", deleted.data)
+        self.assertEqual(db.get_plan(1, identifier, self.database), None)
+        self.assertIsNotNone(db.get_plan(1, other_plan["plan_id"], self.database))
 
     def test_legacy_notes_without_rich_fields_remain_readable(self):
         legacy = self.load_plan(self.submit_plan())

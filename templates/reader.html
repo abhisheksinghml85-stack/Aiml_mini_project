@@ -19,7 +19,7 @@
 </div>
 {% elif not plan %}
 <div class="action-row reader-links">
-  <a class="button primary" href="{{ url_for('home', subject=topic.subject, topic=topic.id) }}#session-title">Add to plan</a>
+  <a class="button primary" href="{{ url_for('setup_study', subject=topic.subject, topic=topic.id) }}">Create study session</a>
   <form method="post" action="{{ url_for('bookmark', code=topic.subject, topic_id=topic.id) }}">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
     <input type="hidden" name="saved" value="{{ 'no' if saved else 'yes' }}">
@@ -39,16 +39,22 @@
   {% elif notes.example %}<h2>Example</h2><p>{{ notes.example }}</p>{% endif %}
   {% if notes.formulas %}<h2>Formulas and rules</h2>{% for formula in notes.formulas %}<h3>{{ formula.label }}</h3><pre><code>{{ formula.expression }}</code></pre><p>{{ formula.explanation }}</p>{% endfor %}{% endif %}
   {% if notes.common_mistakes %}<h2>Common mistakes</h2><ul>{% for item in notes.common_mistakes %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
-  {% if notes.practice_questions or notes.check_question %}
-  <h2>Practice and self-check</h2>
-  {% for item in notes.practice_questions or [{'question': notes.check_question, 'answer': notes.check_answer}] %}
-  <details class="practice"><summary>{{ item.question }}</summary><p>{{ item.answer }}</p></details>
-  {% endfor %}
-  {% endif %}
   {% if notes.recap %}<h2>Final recap</h2><ul>{% for item in notes.recap %}<li>{{ item }}</li>{% endfor %}</ul>
   {% elif notes.remember %}<p class="answer">{{ notes.remember }}</p>{% endif %}
   {% if plan and plan.pdf_name and notes.get('source') == 'Built-in notes' %}<p class="muted">No matching PDF excerpt for this topic.</p>{% endif %}
 </article>
+{% if notes.practice_set %}
+<section class="panel section-gap practice-set" aria-labelledby="practice-title">
+  <h2 id="practice-title">Practice Set</h2>
+  <ol class="practice-questions">
+    {% for item in notes.practice_set %}<li>{{ item.question }}</li>{% endfor %}
+  </ol>
+  <details class="practice-answers">
+    <summary>Answers</summary>
+    <ol>{% for item in notes.practice_set %}<li>{{ item.answer }}</li>{% endfor %}</ol>
+  </details>
+</section>
+{% endif %}
 {% if plan %}
 <div class="panel section-gap reader-finish">
   {{ topic_check(plan, block, studying=studying) }}

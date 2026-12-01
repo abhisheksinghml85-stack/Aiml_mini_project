@@ -2,7 +2,7 @@
 
 **A simple, explainable study assistant for DBMS, Operating Systems, Computer Networks and Machine Learning.**
 
-Choose a subject, select topics, and enter your study time in minutes or hours. Start Study opens time-sized notes and a live countdown. Tick completed topics to add them to Progress. You can attach a PDF for cited excerpts.
+Choose a subject, select topics, and enter your study time in minutes or hours. Selecting a topic from Subjects opens a dedicated session setup. Start Study opens time-sized notes, a Practice Set with a separate answer key, and a live countdown. You can attach a PDF for cited excerpts.
 
 ## StudyDesk dashboard
 
@@ -77,7 +77,7 @@ Internet is needed for the first dependency installation. The installed app, bui
 - Time-sized notes with key ideas, explanations and practice as time allows.
 - Optional PDF sentence retrieval using scikit-learn TF-IDF and cosine similarity.
 - Page citations for PDF excerpts, with a clear distinction between uploaded excerpts and built-in support.
-- Saved plans and a Progress list that shows ticked topics.
+- Session progress with completed and pending topics, plus a confirmed option to delete a saved session.
 - Profiles with their own study history and important-topic bookmarks. Filter plans and notes by subject.
 - Downloadable offline HTML study packs and Markdown notes. HTML packs can be printed to PDF in the browser.
 
@@ -90,7 +90,7 @@ Internet is needed for the first dependency installation. The installed app, bui
 | Study Time | A number with Minutes or Hours selected |
 | Optional PDF | The learner's text-based subject notes; not required |
 
-The countdown starts when the timed reader opens and keeps the same deadline after refresh. At zero, the notes stay available. A topic appears in Progress only after you tick its checkbox.
+The countdown starts when the timed reader opens and keeps the same deadline after refresh. At zero, the notes stay available. Progress lists all planned topics, and ticking a topic marks it completed.
 
 ### How the notes use your time
 
@@ -99,7 +99,8 @@ The countdown starts when the timed reader opens and keeps the same deadline aft
 | 1–4 minutes | Definition and essential points |
 | 5–7 minutes | A short revision pack with an example where available |
 | 8–19 minutes | More explanation and practice |
-| 20 minutes or more | Fuller notes, examples and exercises where available |
+| 20–39 minutes | Fuller notes, examples and exercises where available |
+| 40 minutes or more | All available authored material for that topic |
 
 Open **Subjects** for the full catalogue notes before creating a plan.
 
@@ -148,7 +149,7 @@ The app opens `var/smartstudy.sqlite3` on launch and creates it if needed. It ap
 
 `smartstudy/db.py` contains additive, numbered schema migrations. Startup updates catalogue records and preserves saved plans and session history. SQL is parameterized, writes are transactional, and composite foreign keys prevent a plan item from referencing another subject's topic.
 
-The core tables are Students, Subjects, Topics, StudyPlans, PlanItems and Bookmarks, plus SchemaMigrations. Each plan stores its original inputs and note content. The completion checkbox can be ticked or unticked, and Progress lists each completed topic once.
+The core tables are Students, Subjects, Topics, StudyPlans, PlanItems and Bookmarks, plus SchemaMigrations. Each plan stores its original inputs and note content. The completion checkbox can be ticked or unticked. Deleting a session also deletes its saved notes and progress.
 
 Profiles are local convenience profiles, not secure user accounts. The prototype does not implement authentication or production access control. Do not deploy it publicly with private student information.
 

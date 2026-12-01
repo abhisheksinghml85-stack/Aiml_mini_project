@@ -19,7 +19,7 @@ from werkzeug.serving import make_server
 from smartstudy import db
 from smartstudy.catalog import load_catalog, search_topics
 from smartstudy.exports import plan_to_html, plan_to_markdown
-from smartstudy.notes import MAX_PDF_BYTES, build_notes, extract_pdf
+from smartstudy.notes import MAX_PDF_BYTES, build_notes, extract_pdf, practice_set
 from smartstudy.planner import MAX_STUDY_MINUTES, build_plan
 
 INDIA_TIME = ZoneInfo("Asia/Kolkata")
@@ -111,7 +111,7 @@ def create_app(database_path=None) -> Flask:
             abort(404)
         return block
 
-    def dashboard(code, *, draft=None, error=None):
+    def dashboard(code, *, draft=None, error=None, standalone=False):
         subjects = subject_list()
         subject = choose_subject(code)["subject_code"]
         options = {
@@ -122,8 +122,10 @@ def create_app(database_path=None) -> Flask:
             for entry in subjects
         }
         return render_template(
-            "home.html", active="home", page_title="Home", subjects=subjects, subject=subject,
-            options=options,
+            "session_setup.html" if standalone else "home.html",
+            active="plans" if standalone else "home",
+            page_title="Create Study Session" if standalone else "Home",
+            subjects=subjects, subject=subject, options=options, standalone=standalone,
             draft=draft or {}, error=error, request_key=uuid4().hex,
             today=datetime.now(INDIA_TIME).strftime("%a, %d %b %Y"),
         )
@@ -133,6 +135,14 @@ def create_app(database_path=None) -> Flask:
         code = request.args.get("subject") or session.get("subject") or "ML"
         topic_id = request.args.get("topic")
         return dashboard(code, draft={"selected_ids": [topic_id]} if topic_id else None)
+
+    @app.get("/study/new")
+    def setup_study():
+        code = request.args.get("subject") or session.get("subject") or "ML"
+        topic_id = request.args.get("topic")
+        if topic_id:
+            get_topic(code, topic_id)
+        return dashboard(code, draft={"selected_ids": [topic_id]} if topic_id else None, standalone=True)
 
     @app.post("/plans")
     def create_plan():
@@ -154,9 +164,12 @@ def create_app(database_path=None) -> Flask:
             minutes = study_minutes(time_value, time_unit)
             topics = db.topics(code, database)
             confidence = dict.fromkeys(selected, 3)
-            plan = build_plan(topics, selected, confidence, minutes, rapid_review=minutes <= RAPID_REVIEW_MINUTES)
+            plan = build_plan(
+                topics, selected, confidence, minutes,
+                rapid_review=minutes <= RAPID_REVIEW_MINUTES, cover_full_material=True,
+            )
             if not any(not block["is_prerequisite"] for block in plan["items"]):
-                plan = build_plan(topics, selected, confidence, minutes, rapid_review=True)
+                plan = build_plan(topics, selected, confidence, minutes, rapid_review=True, cover_full_material=True)
             document = extract_pdf(upload.read(MAX_PDF_BYTES + 1), upload.filename) if upload else None
             topic_by_id = {topic["id"]: topic for topic in topics}
             for block in plan["items"]:
@@ -172,7 +185,7 @@ def create_app(database_path=None) -> Flask:
                 request_key = None
             plan_id = db.save_plan(g.student_id, plan, request_key, database)
         except ValueError as error:
-            return dashboard(code, draft=draft, error=str(error)), 400
+            return dashboard(code, draft=draft, error=str(error), standalone=form.get("standalone") == "yes"), 400
         session["subject"] = code
         return redirect(url_for("read_plan", plan_id=plan_id, study=1), code=303)
 
@@ -193,6 +206,16 @@ def create_app(database_path=None) -> Flask:
             topics=matches[start:start + TOPICS_PER_PAGE], units=list(dict.fromkeys(t["unit"] for t in topics)),
             query=query, unit=unit, page=page, pages=pages, count=len(matches),
         )
+
+    @app.get("/api/subjects/<code>/suggestions")
+    def topic_suggestions(code):
+        if code != choose_subject(code)["subject_code"]:
+            abort(404)
+        query = request.args.get("q", "").strip()[:120]
+        if not query:
+            return jsonify([])
+        matches = search_topics(db.topics(code, database), query)
+        return jsonify([{key: topic[key] for key in ("name", "unit")} for topic in matches[:8]])
 
     @app.get("/subjects/<code>/<topic_id>")
     def topic_notes(code, topic_id):
@@ -221,17 +244,25 @@ def create_app(database_path=None) -> Flask:
         code = request.args.get("subject")
         subjects = subject_list()
         subject = next((entry["subject_code"] for entry in subjects if entry["subject_code"] == code), None)
-        saved_plans = db.list_plans(g.student_id, subject, database)
-        completed_topics = {}
-        if not show_notes:
-            for item in db.activity(g.student_id, subject, database):
-                completed_topics.setdefault(item["topic_id"], item)
+        if show_notes:
+            plans = db.list_plans(g.student_id, subject, database)
+            completed_count = pending_count = 0
+        else:
+            plans = db.list_plan_progress(g.student_id, subject, database)
+            completed_count = sum(plan["completed"] for plan in plans)
+            pending_count = sum(len(plan["topics"]) for plan in plans) - completed_count
         return render_template(
             "history.html", active="notes" if show_notes else "plans", show_notes=show_notes,
             page_title="My notes" if show_notes else "Study plan", subjects=subjects, subject=subject,
-            plans=saved_plans, completed_topics=completed_topics.values(),
-            completed_count=len(completed_topics),
+            plans=plans, completed_count=completed_count, pending_count=pending_count,
         )
+
+    @app.post("/plans/<plan_id>/delete")
+    def remove_plan(plan_id):
+        if not db.delete_plan(g.student_id, plan_id, database):
+            abort(404)
+        flash("Study session deleted.")
+        return redirect(url_for("history", subject=request.form.get("subject_filter") or None), code=303)
 
     @app.get("/plans/<plan_id>")
     def view_plan(plan_id):
@@ -245,7 +276,7 @@ def create_app(database_path=None) -> Flask:
     @app.get("/plans/<plan_id>/adjust")
     def adjust(plan_id):
         plan = get_plan(plan_id)
-        return dashboard(plan["subject_code"], draft=plan)
+        return dashboard(plan["subject_code"], draft=plan, standalone=True)
 
     @app.get("/plans/<plan_id>/notes")
     @app.get("/plans/<plan_id>/notes/<topic_id>")
@@ -257,9 +288,12 @@ def create_app(database_path=None) -> Flask:
         block = get_block(plan, topic_id) if topic_id else default_block
         next_block = next((item for item in unfinished if item != block), None)
         started_at = plan["timer_started_at"]
+        notes = block.get("notes", {}).copy()
+        if "practice_set" not in notes:
+            notes["practice_set"] = practice_set(notes, get_topic(plan["subject_code"], block["topic_id"]))
         return render_template(
             "reader.html", active="notes", page_title=block["name"], plan=plan, block=block,
-            notes=block.get("notes", {}), next_block=next_block, studying=studying,
+            notes=notes, next_block=next_block, studying=studying,
             deadline=timer_deadline(started_at, plan["budget_minutes"]) if started_at else None,
         )
 
@@ -267,6 +301,8 @@ def create_app(database_path=None) -> Flask:
     def start_timer(plan_id):
         plan = get_plan(plan_id)
         started_at = db.start_plan_timer(g.student_id, plan_id, database)
+        if started_at is None:
+            abort(404)
         return jsonify(deadline=timer_deadline(started_at, plan["budget_minutes"]))
 
     @app.post("/plans/<plan_id>/notes/<topic_id>/session")
@@ -276,7 +312,10 @@ def create_app(database_path=None) -> Flask:
         checked = request.form.get("completed")
         if checked not in ("yes", "no"):
             abort(400, "Choose whether this topic is complete.")
-        db.set_topic_completed(g.student_id, plan_id, topic_id, checked == "yes", database)
+        try:
+            db.set_topic_completed(g.student_id, plan_id, topic_id, checked == "yes", database)
+        except ValueError:
+            abort(404)
         if request.form.get("from_plan") == "yes":
             return redirect(url_for("view_plan", plan_id=plan_id, _anchor=topic_id), code=303)
         study = "1" if request.form.get("study") == "1" else None
@@ -291,6 +330,11 @@ def create_app(database_path=None) -> Flask:
         }
         if file_type not in formats:
             abort(404)
+        if any("practice_set" not in item.get("notes", {}) for item in plan["items"]):
+            topics = {topic["id"]: topic for topic in db.topics(plan["subject_code"], database)}
+            for item in plan["items"]:
+                notes = item.setdefault("notes", {})
+                notes["practice_set"] = practice_set(notes, topics.get(item["topic_id"]))
         renderer, mime_type = formats[file_type]
         return Response(renderer(plan), content_type=mime_type, headers={
             "Content-Disposition": f'attachment; filename="study-pack-{plan_id}.{file_type}"',

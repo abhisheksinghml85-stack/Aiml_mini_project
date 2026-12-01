@@ -6,6 +6,7 @@ import re
 from html import escape
 from urllib.parse import quote, urlsplit
 
+from smartstudy.notes import practice_set
 
 def time_range(offset: int, minutes: int) -> str:
     def clock(value):
@@ -64,14 +65,6 @@ def _markdown_notes(notes: dict) -> list[str]:
     if notes.get("common_mistakes"):
         lines.extend(["", "### Common mistakes", ""])
         lines.extend(f"- {_md(value)}" for value in notes["common_mistakes"])
-    if notes.get("practice_questions"):
-        lines.extend(["", "### Practice with answers", ""])
-        for index, question in enumerate(notes["practice_questions"], 1):
-            lines.extend([f"**Question {index}:** {_md(question.get('question', ''))}", "", f"**Answer:** {_md(question.get('answer', ''))}", ""])
-    else:
-        for label, key in [("Check yourself", "check_question"), ("Answer", "check_answer")]:
-            if notes.get(key):
-                lines.extend(["", f"**{label}:** {_md(notes[key])}"])
     if notes.get("recap"):
         lines.extend(["", "### Final recap", ""])
         lines.extend(f"- {_md(value)}" for value in notes["recap"])
@@ -79,6 +72,12 @@ def _markdown_notes(notes: dict) -> list[str]:
         lines.extend(["", f"**Remember:** {_md(notes['remember'])}"])
     if notes.get("notice"):
         lines.extend(["", f"Source and depth note: {_md(notes['notice'])}"])
+    questions = practice_set(notes)
+    if questions:
+        lines.extend(["", "### Practice Set", ""])
+        lines.extend(f"{index}. {_md(item['question'])}" for index, item in enumerate(questions, 1))
+        lines.extend(["", "### Answers", ""])
+        lines.extend(f"{index}. {_md(item['answer'])}" for index, item in enumerate(questions, 1))
     return lines
 
 
@@ -139,20 +138,16 @@ def _html_notes(notes: dict) -> str:
         chunks.append(f"<h3>{_h(formula.get('label', 'Formula'))}</h3><pre class='formula'><code>{expression}</code></pre><p>{_h(formula.get('explanation', ''))}</p>")
     if notes.get("common_mistakes"):
         chunks.append("<h3>Common mistakes</h3><ul>" + "".join(f"<li>{_h(value)}</li>" for value in notes["common_mistakes"]) + "</ul>")
-    if notes.get("practice_questions"):
-        chunks.append("<h3>Practice with answers</h3>")
-        for index, question in enumerate(notes["practice_questions"], 1):
-            chunks.append(f"<div class='practice'><p><strong>Question {index}:</strong> {_h(question.get('question', ''))}</p><p class='answer'><strong>Answer:</strong> {_h(question.get('answer', ''))}</p></div>")
-    else:
-        for label, key in [("Check yourself", "check_question"), ("Answer", "check_answer")]:
-            if notes.get(key):
-                chunks.append(f"<p><strong>{label}:</strong> {_h(notes[key])}</p>")
     if notes.get("recap"):
         chunks.append("<h3>Final recap</h3><ul>" + "".join(f"<li>{_h(value)}</li>" for value in notes["recap"]) + "</ul>")
     if notes.get("remember"):
         chunks.append(f"<p><strong>Remember:</strong> {_h(notes['remember'])}</p>")
     if notes.get("notice"):
         chunks.append(f"<p class='muted notice'>{_h(notes['notice'])}</p>")
+    questions = practice_set(notes)
+    if questions:
+        chunks.append("<h3>Practice Set</h3><ol>" + "".join(f"<li>{_h(item['question'])}</li>" for item in questions) + "</ol>")
+        chunks.append("<h3>Answers</h3><ol>" + "".join(f"<li>{_h(item['answer'])}</li>" for item in questions) + "</ol>")
     return "".join(chunks)
 
 

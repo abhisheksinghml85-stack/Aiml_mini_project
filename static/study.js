@@ -11,6 +11,9 @@ if (form) {
   setupStudyForm();
 }
 
+const libraryFilter = document.querySelector("#library-filter");
+if (libraryFilter) setupLibrarySearch(libraryFilter);
+
 for (const checkbox of document.querySelectorAll('.topic-check-form input[type="checkbox"]')) {
   checkbox.addEventListener("change", () => checkbox.form.requestSubmit());
 }
@@ -22,16 +25,114 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted && document.querySelector(".topic-check-form")) window.location.reload();
 });
 
+function setupLibrarySearch(filter) {
+  const input = filter.elements.q;
+  const unit = filter.elements.unit;
+  const field = filter.querySelector(".library-search");
+  const popup = filter.querySelector("#library-suggestions");
+  const results = popup.querySelector(".topic-options");
+  const status = popup.querySelector("[role=status]");
+  let delay;
+  let controller;
+
+  function closeSuggestions() {
+    clearTimeout(delay);
+    controller?.abort();
+    popup.hidden = true;
+  }
+
+  function selectTopic(topic) {
+    input.value = topic.name;
+    unit.value = topic.unit;
+    closeSuggestions();
+    filter.requestSubmit();
+  }
+
+  function showResults(topics, message) {
+    results.replaceChildren(...topics.map((topic) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "library-suggestion";
+      const title = document.createElement("strong");
+      const group = document.createElement("small");
+      title.textContent = topic.name;
+      group.textContent = topic.unit;
+      option.append(title, group);
+      option.addEventListener("click", () => selectTopic(topic));
+      return option;
+    }));
+    popup.hidden = false;
+    status.hidden = !message;
+    status.textContent = message;
+  }
+
+  function scheduleSuggestions() {
+    closeSuggestions();
+    const query = input.value.trim();
+    if (!query) return;
+    delay = setTimeout(async () => {
+      controller = new AbortController();
+      const { signal } = controller;
+      const url = new URL(filter.dataset.suggestionsUrl, window.location.href);
+      url.searchParams.set("q", query);
+      try {
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error("Suggestions unavailable");
+        const topics = await response.json();
+        if (!signal.aborted) showResults(topics, topics.length ? "" : "No matching topics.");
+      } catch {
+        if (!signal.aborted) showResults([], "Suggestions unavailable. Use Search to continue.");
+      }
+    }, 100);
+  }
+
+  input.addEventListener("input", scheduleSuggestions);
+  input.addEventListener("focus", () => {
+    if (popup.hidden) scheduleSuggestions();
+  });
+  input.addEventListener("click", () => {
+    if (popup.hidden) scheduleSuggestions();
+  });
+  field.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !field.contains(event.relatedTarget)) closeSuggestions();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!field.contains(event.target)) closeSuggestions();
+  });
+  field.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      input.focus();
+      closeSuggestions();
+      return;
+    }
+    if (popup.hidden) return;
+
+    const options = [...results.querySelectorAll("button")];
+    if (!options.length) return;
+    const current = options.indexOf(document.activeElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      options[Math.min(current + 1, options.length - 1)].focus();
+    } else if (event.key === "ArrowUp" && current !== -1) {
+      event.preventDefault();
+      (options[current - 1] || input).focus();
+    } else if (event.key === "Enter" && event.target === input) {
+      event.preventDefault();
+      options[0].click();
+    }
+  });
+}
+
 function setupStudyForm() {
   const { options, selected } = JSON.parse(document.querySelector("#study-data").textContent);
   const subject = document.querySelector("#subject");
   const picker = document.querySelector("#topic-picker");
   const search = document.querySelector("#topic-search");
+  const suggestions = document.querySelector("#topic-suggestions");
   const topicOptions = document.querySelector("#topic-options");
   const feedback = document.querySelector("#topic-feedback");
   const selectedTopics = document.querySelector("#selected-topics");
-  const summary = document.querySelector("#topic-summary");
-  const summaryLabel = document.querySelector("#topic-summary-label");
   const submit = document.querySelector("#start-study");
   const submitLabel = submit.querySelector("span");
   const studyTime = document.querySelector("#study-time");
@@ -42,48 +143,70 @@ function setupStudyForm() {
   const picked = new Set(selected.filter((id) => validTopics.has(id)));
   const limit = 12;
 
-  function renderOptions() {
-    const words = search.value.trim().toLowerCase().split(/\s+/);
-    const matches = options[subject.value].filter((topic) => {
-      const text = [topic.name, topic.unit, ...topic.aliases].join(" ").toLowerCase();
-      return words.every((word) => text.includes(word));
-    });
-    topicOptions.replaceChildren(...matches.map((topic) => {
-      const row = document.createElement("label");
-      row.className = "topic-option";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.value = topic.id;
-      checkbox.checked = picked.has(topic.id);
-      row.append(checkbox, topic.name);
-      return row;
-    }));
-    updateFeedback();
+  function topicWords(text) {
+    return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   }
 
-  function updateFeedback() {
-    if (!topicOptions.childElementCount) {
-      feedback.textContent = "No matching topics.";
-    } else if (picked.size >= limit) {
-      feedback.textContent = "You can select up to 12 topics.";
-    } else {
-      feedback.textContent = "";
+  function toggleTopic(id) {
+    if (picked.has(id)) {
+      picked.delete(id);
+    } else if (picked.size < limit) {
+      picked.add(id);
     }
-    for (const item of topicOptions.querySelectorAll("input")) {
-      item.disabled = !item.checked && picked.size >= limit;
-    }
+    renderPicked();
+    search.focus();
+    suggestions.hidden = true;
+  }
+
+  function renderOptions() {
+    const words = topicWords(search.value);
+    const compact = words.join("");
+    const matches = options[subject.value].filter((topic) => {
+      const names = [topic.name, ...topic.aliases].map(topicWords);
+      const terms = [...names.flat(), ...topicWords(topic.unit)];
+      return words.every((word) => terms.some((term) => term.includes(word)))
+        || names.some((name) => name.join("").startsWith(compact));
+    });
+    topicOptions.replaceChildren(...matches.map((topic) => {
+      const isSelected = picked.has(topic.id);
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "topic-option";
+      row.setAttribute("aria-pressed", String(isSelected));
+      row.disabled = !isSelected && picked.size >= limit;
+      row.textContent = topic.name;
+      row.addEventListener("click", () => toggleTopic(topic.id));
+      return row;
+    }));
+    feedback.textContent = !matches.length ? "No matching topics." : picked.size >= limit ? "You can select up to 12 topics." : "";
+    feedback.hidden = !feedback.textContent;
+  }
+
+  function showSuggestions() {
+    renderOptions();
+    suggestions.hidden = false;
   }
 
   function renderPicked() {
+    const names = new Map(options[subject.value].map((topic) => [topic.id, topic.name]));
     const fields = [...picked].map((id) => {
       const input = document.createElement("input");
       input.type = "hidden";
       input.name = "topic";
       input.value = id;
-      return input;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = names.get(id) + " ×";
+      remove.setAttribute("aria-label", "Remove " + names.get(id));
+      remove.addEventListener("click", () => {
+        picked.delete(id);
+        renderPicked();
+        search.focus();
+        showSuggestions();
+      });
+      return [input, remove];
     });
-    selectedTopics.replaceChildren(...fields);
-    summaryLabel.textContent = picked.size ? picked.size + " selected" : "Select topics…";
+    selectedTopics.replaceChildren(...fields.flat());
     submit.disabled = !picked.size;
   }
 
@@ -92,6 +215,11 @@ function setupStudyForm() {
     studyTime.min = hours ? "0.01" : "1";
     studyTime.max = hours ? Number(studyTime.dataset.maxMinutes) / 60 : studyTime.dataset.maxMinutes;
     studyTime.step = hours ? "any" : "1";
+    validateTimeLimit();
+  }
+
+  function validateTimeLimit() {
+    studyTime.setCustomValidity(studyTime.validity.rangeOverflow ? "Study time cannot exceed 24 hours (1440 minutes)." : "");
   }
 
   function openStudyMaterial() {
@@ -99,45 +227,45 @@ function setupStudyForm() {
     pdf.focus();
   }
 
-  topicOptions.addEventListener("change", (event) => {
-    const { value, checked } = event.target;
-    if (checked && picked.size < limit) {
-      picked.add(value);
-    } else {
-      picked.delete(value);
-    }
-    renderPicked();
-    updateFeedback();
-  });
-  search.addEventListener("input", renderOptions);
+  function revealSuggestions() {
+    if (suggestions.hidden) showSuggestions();
+  }
+
+  search.addEventListener("focus", revealSuggestions);
+  search.addEventListener("click", revealSuggestions);
+  search.addEventListener("input", showSuggestions);
   subject.addEventListener("change", () => {
     picked.clear();
     search.value = "";
-    renderOptions();
+    suggestions.hidden = true;
     renderPicked();
   });
-  picker.addEventListener("toggle", () => {
-    if (picker.open) search.focus();
-  });
-  document.querySelector("#close-topics").addEventListener("click", () => {
-    picker.open = false;
-    summary.focus();
+  picker.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !picker.contains(event.relatedTarget)) suggestions.hidden = true;
   });
   picker.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && picker.open) {
-      picker.open = false;
-      summary.focus();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      search.focus();
+      suggestions.hidden = true;
     }
-    if (event.key === "Enter" && event.target === search) event.preventDefault();
+    if (event.target === search && event.key === "ArrowDown") {
+      event.preventDefault();
+      if (suggestions.hidden) showSuggestions();
+      topicOptions.querySelector("button:not(:disabled)")?.focus();
+    }
+    if (event.key === "Enter" && event.target === search) {
+      event.preventDefault();
+      if (suggestions.hidden) showSuggestions();
+      topicOptions.querySelector('button[aria-pressed="false"]:not(:disabled)')?.click();
+    }
   });
-  document.addEventListener("click", (event) => {
-    if (!picker.contains(event.target)) picker.open = false;
+  document.addEventListener("pointerdown", (event) => {
+    if (!picker.contains(event.target)) suggestions.hidden = true;
   });
+  studyTime.addEventListener("input", validateTimeLimit);
   timeUnit.addEventListener("change", () => {
-    const amount = studyTime.valueAsNumber;
-    if (Number.isFinite(amount)) {
-      studyTime.value = timeUnit.value === "hours" ? Number((amount / 60).toFixed(4)) : Math.round(amount * 60);
-    }
+    studyTime.value = "";
     updateTimeRange();
   });
   document.querySelector("#open-pdf").addEventListener("click", (event) => {
@@ -156,7 +284,6 @@ function setupStudyForm() {
     }
   });
 
-  renderOptions();
   renderPicked();
   updateTimeRange();
 }

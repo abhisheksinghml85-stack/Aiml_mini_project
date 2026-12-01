@@ -161,6 +161,7 @@ def save_plan(student_id: int, plan: dict, request_key: str | None = None, path=
 
 def get_plan(student_id: int, plan_id: str, path=None) -> dict | None:
     with connection(path) as conn:
+        conn.execute("BEGIN")
         row = conn.execute("SELECT payload_json,timer_started_at FROM StudyPlans WHERE student_id=? AND plan_id=?", (student_id, plan_id)).fetchone()
         if not row:
             return None
@@ -181,6 +182,40 @@ def list_plans(student_id: int, subject_code: str | None = None, path=None) -> l
             args.append(subject_code)
         sql += " GROUP BY p.plan_id ORDER BY p.created_at DESC,p.rowid DESC"
         return [dict(row) for row in conn.execute(sql, args)]
+
+
+def list_plan_progress(student_id: int, subject_code: str | None = None, path=None) -> list[dict]:
+    with connection(path) as conn:
+        sql = """SELECT p.plan_id,p.subject_code,p.created_at,p.budget_minutes,
+            i.topic_id,i.status,json_extract(i.payload_json,'$.name') AS name,
+            json_extract(i.payload_json,'$.minutes') AS minutes
+            FROM StudyPlans p JOIN PlanItems i USING(plan_id) WHERE p.student_id=?"""
+        args = [student_id]
+        if subject_code:
+            sql += " AND p.subject_code=?"
+            args.append(subject_code)
+        rows = conn.execute(sql + " ORDER BY p.created_at DESC,p.rowid DESC,i.sequence", args)
+        plans = {}
+        for row in rows:
+            plan = plans.setdefault(row["plan_id"], {
+                **{key: row[key] for key in ("plan_id", "subject_code", "created_at", "budget_minutes")},
+                "topics": [], "completed": 0,
+            })
+            plan["topics"].append({key: row[key] for key in ("topic_id", "status", "name", "minutes")})
+            plan["completed"] += row["status"] == "completed"
+        return list(plans.values())
+
+
+def delete_plan(student_id: int, plan_id: str, path=None) -> bool:
+    with connection(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "DELETE FROM PlanItems WHERE plan_id IN (SELECT plan_id FROM StudyPlans WHERE plan_id=? AND student_id=?)",
+            (plan_id, student_id),
+        )
+        return conn.execute(
+            "DELETE FROM StudyPlans WHERE plan_id=? AND student_id=?", (plan_id, student_id),
+        ).rowcount == 1
 
 
 def start_plan_timer(student_id: int, plan_id: str, path=None) -> str | None:
