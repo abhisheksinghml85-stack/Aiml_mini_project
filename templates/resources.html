@@ -3,8 +3,8 @@
 <header class="page-heading"><h1>Resources</h1><p>Study material and reference links for each subject.</p></header>
 <section class="panel">
   <h2>Study Material (PDF)</h2>
-  <p>Attach your own text-based notes when you create a plan. Matching excerpts include PDF page numbers.</p>
-  <a class="button primary" href="{{ url_for('home') }}#pdf">Add study material</a>
+  <p>Upload a PDF and study it in short lessons with page references and practice checks.</p>
+  <a class="button primary" href="{{ url_for('upload_pdf') }}">Study a PDF</a>
 </section>
 <div class="library-grid section-gap">
   {% for course in subjects %}

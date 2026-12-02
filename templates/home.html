@@ -31,7 +31,7 @@
   <section class="panel quick-panel" aria-labelledby="quick-title">
     <h2 id="quick-title">{{ icon('notes', 25) }} Quick Access</h2>
     <a class="quick-link" href="{{ url_for('notes_history') }}">{{ icon('file', 22) }} <span>My Notes</span>{{ icon('chevron', 15) }}</a>
-    <a class="quick-link" href="#pdf" id="open-pdf"><span class="pdf-mark" aria-hidden="true">PDF</span><span>Study Material (PDF)</span>{{ icon('chevron', 15) }}</a>
+    <a class="quick-link" href="{{ url_for('upload_pdf') }}" data-open-pdf><span class="pdf-mark" aria-hidden="true">PDF</span><span>Study Material (PDF)</span>{{ icon('chevron', 15) }}</a>
     <a class="quick-link" href="{{ url_for('important') }}">{{ icon('bookmark', 22) }} <span>Important Topics</span>{{ icon('chevron', 15) }}</a>
   </section>
 </div>

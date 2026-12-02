@@ -139,6 +139,8 @@ function setupStudyForm() {
   const timeUnit = document.querySelector("#time-unit");
   const studyMaterial = document.querySelector("#study-material");
   const pdf = document.querySelector("#study-pdf");
+  const pdfStart = document.querySelector("#start-pdf-notes");
+  const pdfStartLabel = pdfStart.querySelector("span");
   const validTopics = new Set(options[subject.value].map((topic) => topic.id));
   const picked = new Set(selected.filter((id) => validTopics.has(id)));
   const limit = 12;
@@ -268,18 +270,32 @@ function setupStudyForm() {
     studyTime.value = "";
     updateTimeRange();
   });
-  document.querySelector("#open-pdf").addEventListener("click", (event) => {
-    event.preventDefault();
-    openStudyMaterial();
-  });
+  for (const link of document.querySelectorAll("[data-open-pdf]")) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      openStudyMaterial();
+    });
+  }
+  function updatePdfStart() {
+    pdfStart.disabled = !pdf.files.length;
+  }
+  pdf.addEventListener("change", updatePdfStart);
+  updatePdfStart();
   if (window.location.hash === "#pdf") openStudyMaterial();
-  form.addEventListener("submit", () => {
+  form.addEventListener("submit", (event) => {
+    if (event.submitter === pdfStart) {
+      pdfStart.disabled = true;
+      pdfStartLabel.textContent = "Preparing PDF notes…";
+      return;
+    }
     submit.disabled = true;
     submitLabel.textContent = "Preparing study plan…";
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
       submitLabel.textContent = "Start Study";
+      pdfStartLabel.textContent = "Start PDF Notes";
+      updatePdfStart();
       renderPicked();
     }
   });

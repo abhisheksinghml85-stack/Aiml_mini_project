@@ -19,7 +19,9 @@ from werkzeug.serving import make_server
 from smartstudy import db
 from smartstudy.catalog import load_catalog, related_topics, search_topics
 from smartstudy.exports import plan_to_html, plan_to_markdown
-from smartstudy.notes import MAX_PDF_BYTES, build_notes, extract_pdf, practice_set
+from smartstudy.notes import MAX_PDF_BYTES, MAX_PDF_PAGES, build_notes, extract_pdf, practice_set
+from smartstudy.pdf_study import build_pdf_lessons, pdf_reading_lessons
+from smartstudy.pdf_visuals import render_pdf_visuals
 from smartstudy.planner import MAX_STUDY_MINUTES, build_plan
 
 INDIA_TIME = ZoneInfo("Asia/Kolkata")
@@ -143,6 +145,82 @@ def create_app(database_path=None) -> Flask:
         if topic_id:
             get_topic(code, topic_id)
         return dashboard(code, draft={"selected_ids": [topic_id]} if topic_id else None, standalone=True)
+
+    def pdf_upload_form(error=None):
+        return render_template(
+            "pdf_study.html", active="resources", page_title="Study Material (PDF)", error=error,
+            start=request.args.get("start") == "1",
+        )
+
+    @app.route("/study/pdf", methods=["GET", "POST"])
+    def upload_pdf():
+        if request.method == "GET":
+            return pdf_upload_form()
+        upload = request.files.get("pdf")
+        if not upload:
+            return pdf_upload_form("Choose a PDF to upload."), 400
+        try:
+            data = upload.read(MAX_PDF_BYTES + 1)
+            document = extract_pdf(data, upload.filename)
+        except ValueError as error:
+            return pdf_upload_form(str(error)), 400
+        pages = document["pages"]
+        visuals, visual_warnings = render_pdf_visuals(data, [page["page"] for page in pages])
+        lessons = build_pdf_lessons(pages, visuals)
+        if not lessons:
+            return pdf_upload_form("No readable text was found. If this is a scanned PDF, upload a copy with selectable text."), 400
+        warnings = document["warnings"]
+        if not document["text_characters"]:
+            warnings = [warning for warning in warnings if not warning.startswith("No selectable text was found.")]
+            warnings.append("This PDF has no selectable text. The notes show available page images. Searchable text requires OCR.")
+        material_id = db.save_pdf_study(
+            g.student_id, document["filename"], warnings + visual_warnings, lessons, database, visuals=visuals,
+        )
+        if request.args.get("start") == "1":
+            return redirect(url_for("pdf_full_notes", material_id=material_id), code=303)
+        return redirect(url_for("pdf_ready", material_id=material_id), code=303)
+
+    def get_pdf_material(material_id):
+        material = db.get_pdf_study(g.student_id, material_id, database)
+        if material is None:
+            abort(404)
+        return material
+
+    @app.get("/study/pdf/<uuid:material_id>")
+    def pdf_ready(material_id):
+        material = get_pdf_material(material_id)
+        return render_template(
+            "pdf_study.html", active="resources", page_title="PDF ready", material=material,
+        )
+
+    @app.get("/study/pdf/<uuid:material_id>/notes")
+    def pdf_full_notes(material_id):
+        material = get_pdf_material(material_id)
+        lessons = pdf_reading_lessons(material["lessons"])
+        return render_template(
+            "pdf_full_notes.html", active="resources", page_title="Full PDF Notes", material=material, lessons=lessons,
+        )
+
+    @app.get("/study/pdf/<uuid:material_id>/visual/<int:page>")
+    def pdf_visual(material_id, page):
+        if not 1 <= page <= MAX_PDF_PAGES:
+            abort(404)
+        image = db.get_pdf_visual(g.student_id, material_id, page, database)
+        if image is None:
+            abort(404)
+        return Response(image, mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+    @app.get("/study/pdf/<uuid:material_id>/lesson/<int:number>")
+    def pdf_lesson(material_id, number):
+        material = get_pdf_material(material_id)
+        lessons = material["lessons"]
+        if not 1 <= number <= len(lessons):
+            abort(404)
+        lessons = pdf_reading_lessons(lessons)
+        return render_template(
+            "pdf_lesson.html", active="resources", page_title=f"PDF lesson {number}", material=material,
+            lesson=lessons[number - 1], number=number, total=len(lessons),
+        )
 
     @app.post("/plans")
     def create_plan():
@@ -372,6 +450,8 @@ def create_app(database_path=None) -> Flask:
     @app.errorhandler(413)
     def show_error(error):
         message = "The PDF is too large. Choose a file under 20 MB." if error.code == 413 else error.description
+        if error.code == 413 and request.endpoint == "upload_pdf":
+            return pdf_upload_form(message), 413
         return render_template("error.html", page_title=error.name, message=message), error.code
 
     return app

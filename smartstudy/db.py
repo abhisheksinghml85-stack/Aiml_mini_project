@@ -25,6 +25,12 @@ MIGRATIONS = {
         "CREATE TABLE IF NOT EXISTS Bookmarks (student_id INTEGER NOT NULL REFERENCES Students(student_id), topic_id TEXT NOT NULL REFERENCES Topics(topic_id), PRIMARY KEY(student_id,topic_id))"
     ],
     3: ["ALTER TABLE StudyPlans ADD COLUMN timer_started_at TEXT"],
+    4: [
+        "CREATE TABLE IF NOT EXISTS PdfStudyMaterials (material_id TEXT PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES Students(student_id), filename TEXT NOT NULL, warnings_json TEXT NOT NULL, lessons_json TEXT NOT NULL)",
+    ],
+    5: [
+        "CREATE TABLE IF NOT EXISTS PdfStudyVisuals (material_id TEXT NOT NULL REFERENCES PdfStudyMaterials(material_id) ON DELETE CASCADE, page INTEGER NOT NULL CHECK(page>0), image BLOB NOT NULL, PRIMARY KEY(material_id,page))",
+    ],
 }
 
 
@@ -124,6 +130,44 @@ def set_bookmark(student_id: int, topic_id: str, saved: bool, path=None) -> None
             conn.execute("INSERT OR IGNORE INTO Bookmarks VALUES (?,?)", (student_id, topic_id))
         else:
             conn.execute("DELETE FROM Bookmarks WHERE student_id=? AND topic_id=?", (student_id, topic_id))
+
+
+def save_pdf_study(student_id: int, filename: str, warnings: list[str], lessons: list[dict], path=None, *, visuals=None) -> str:
+    material_id = str(uuid4())
+    with connection(path) as conn:
+        conn.execute(
+            "INSERT INTO PdfStudyMaterials (material_id, student_id, filename, warnings_json, lessons_json) VALUES (?,?,?,?,?)",
+            (material_id, student_id, filename, json.dumps(warnings, ensure_ascii=False), json.dumps(lessons, ensure_ascii=False)),
+        )
+        if visuals:
+            conn.executemany(
+                "INSERT INTO PdfStudyVisuals (material_id, page, image) VALUES (?,?,?)",
+                ((material_id, page, image) for page, image in visuals.items()),
+            )
+    return material_id
+
+
+def get_pdf_study(student_id: int, material_id, path=None) -> dict | None:
+    with connection(path) as conn:
+        row = conn.execute(
+            "SELECT filename, warnings_json, lessons_json FROM PdfStudyMaterials WHERE student_id=? AND material_id=?",
+            (student_id, str(material_id)),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": str(material_id), "filename": row["filename"],
+        "warnings": json.loads(row["warnings_json"]), "lessons": json.loads(row["lessons_json"]),
+    }
+
+
+def get_pdf_visual(student_id: int, material_id, page: int, path=None) -> bytes | None:
+    with connection(path) as conn:
+        row = conn.execute(
+            "SELECT image FROM PdfStudyVisuals JOIN PdfStudyMaterials USING (material_id) WHERE student_id=? AND material_id=? AND page=?",
+            (student_id, str(material_id), page),
+        ).fetchone()
+    return row["image"] if row is not None else None
 
 
 def save_plan(student_id: int, plan: dict, request_key: str | None = None, path=None) -> str:

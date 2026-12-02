@@ -39,15 +39,16 @@
     <div id="selected-topics" class="selected-topics" aria-label="Selected topics"></div>
     <div class="session-actions">
       <button type="submit" class="button primary" id="start-study" disabled>{{ icon('play', 20) }} <span>Start Study</span></button>
-      {% if standalone %}<a href="#pdf" id="open-pdf">Attach PDF</a>{% endif %}
+      <a href="{{ url_for('upload_pdf') }}" data-open-pdf>Study from PDF</a>
     </div>
     <div id="study-material" class="study-material" {% if not draft.get('pdf_open') and not draft.get('pdf_name') %}hidden{% endif %}>
       <div class="field" id="pdf">
         <label for="study-pdf">Study Material (PDF)</label>
         <input type="file" name="pdf" id="study-pdf" accept=".pdf,application/pdf" aria-describedby="pdf-info">
       </div>
-      <p class="muted" id="pdf-info">Optional. Upload a text-based PDF up to 20 MB for cited excerpts.</p>
+      <p class="muted" id="pdf-info">Choose a PDF up to 20 MB. Selectable text becomes study notes, and detected graphs or diagrams appear alongside them.</p>
       {% if draft.get('pdf_name') %}<p class="muted">Reattach {{ draft.pdf_name }} to use it in the new plan.</p>{% endif %}
+      <button type="submit" class="button primary" id="start-pdf-notes" formaction="{{ url_for('upload_pdf', start=1) }}" formnovalidate>{{ icon('play', 20) }} <span>Start PDF Notes</span></button>
     </div>
   </form>
 </section>

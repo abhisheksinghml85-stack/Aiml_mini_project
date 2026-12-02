@@ -1,0 +1,59 @@
+{% macro plot_graph(plot, key) %}
+<figure class="pdf-data-plot">
+  <figcaption>{{ plot.title }}</figcaption>
+  <svg viewBox="0 0 640 314" role="img" aria-labelledby="{{ key }}-title {{ key }}-description">
+    <title id="{{ key }}-title">{{ plot.title }}</title>
+    <desc id="{{ key }}-description">{{ plot.y_label }} against {{ plot.x_label }}. The data table below contains the source values.</desc>
+    {% for y, label in plot.y_ticks %}
+    <line class="pdf-plot-grid" x1="79" x2="611" y1="{{ y }}" y2="{{ y }}" />
+    <text x="71" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ label }}</text>
+    {% endfor %}
+    {% for x, label in plot.x_ticks %}
+    <line class="pdf-plot-axis" x1="{{ x }}" x2="{{ x }}" y1="252" y2="258" />
+    <text x="{{ x }}" y="275" text-anchor="middle">{{ label }}</text>
+    {% endfor %}
+    {% for x, y, width, height, low, high, value in plot.bars %}
+    <rect class="pdf-plot-bar" x="{{ x }}" y="{{ y }}" width="{{ width }}" height="{{ height }}">
+      <title>{{ low }}–{{ high }} · {{ plot.y_label }} {{ value }}</title>
+    </rect>
+    {% endfor %}
+    {% if plot.points and plot.marker == 'line' %}
+    <polyline class="pdf-plot-line" points="{% for x, y, source_x, source_y in plot.points %}{{ x }},{{ y }} {% endfor %}" />
+    {% endif %}
+    {% for x, y, source_x, source_y in plot.points %}
+    <circle class="pdf-plot-dot" cx="{{ x }}" cy="{{ y }}" r="4.5"><title>{{ source_x }}, {{ source_y }}</title></circle>
+    {% endfor %}
+    <path class="pdf-plot-axis" d="M79 20 V252 H611" />
+    <text class="pdf-plot-label" x="345" y="302" text-anchor="middle">{{ plot.x_label }}</text>
+    <text class="pdf-plot-label" x="21" y="136" text-anchor="middle" transform="rotate(-90 21 136)">{{ plot.y_label }}</text>
+  </svg>
+</figure>
+{% endmacro %}
+
+{% macro generated_charts(lesson, prefix) %}
+{% if lesson.charts %}
+<section class="panel section-gap note-body pdf-lesson-notes" id="{{ prefix }}-charts" aria-labelledby="{{ prefix }}-charts-title">
+  <h2 id="{{ prefix }}-charts-title">Graphs from the PDF data</h2>
+  {% for chart in lesson.charts %}
+  {% set chart_key = prefix ~ '-chart-' ~ loop.index %}
+  <section class="pdf-chart-exercise" aria-labelledby="{{ chart_key }}-heading">
+    <h3 id="{{ chart_key }}-heading">{% if chart.question is not none %}Question {{ chart.question }}{% else %}PDF data{% endif %} · {{ chart.total }} observations</h3>
+    <p>{{ chart.note }}</p>
+    {% if chart.density_example %}
+    <p>Histogram bar height is the frequency divided by the class width. For the first class, {{ chart.density_example }}.</p>
+    {% endif %}
+    {% for plot in chart.plots %}{{ plot_graph(plot, chart_key ~ '-' ~ loop.index) }}{% endfor %}
+    <details class="pdf-chart-data">
+      <summary>View the values used in the graphs</summary>
+      <div class="pdf-chart-table">
+        <table aria-labelledby="{{ chart_key }}-heading">
+          <thead><tr>{% for column in chart.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in chart.rows %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  {% endfor %}
+</section>
+{% endif %}
+{% endmacro %}

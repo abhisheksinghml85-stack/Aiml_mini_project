@@ -8,6 +8,8 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject, NameObject
 from werkzeug.datastructures import MultiDict
 
 from app import create_app
@@ -213,6 +215,140 @@ class StudyDeskTests(TestCase):
         self.assertIn(b"PDF + built-in support", response.data)
         self.assertIn(b"page 1", response.data)
         self.assertIn(sentence.encode(), response.data)
+
+    def test_pdf_study_upload_start_and_page_navigation_without_a_plan(self):
+        sentences = (
+            "Photosynthesis is the process by which plants convert light energy into chemical energy.",
+            "Chlorophyll absorbs light and helps power the reactions in plant cells.",
+        )
+        writer = PdfWriter()
+        for sentence in sentences:
+            writer.append(PdfReader(BytesIO(pdf_bytes(sentence))))
+        upload = BytesIO()
+        writer.write(upload)
+        upload.seek(0)
+
+        self.assertIn(b'href="/study/pdf"', self.client.get("/").data)
+        self.assertNotIn(b"Start PDF Study", self.client.get("/study/pdf").data)
+        response = self.post("/study/pdf", [("pdf", (upload, "botany.pdf"))])
+        self.assertEqual(response.status_code, 303)
+        overview = urlsplit(response.location).path
+        self.assertIn(b"Start PDF Study", self.client.get(overview).data)
+        first = self.client.get(f"{overview}/lesson/1")
+        self.assertIn(b"PDF page 1", first.data)
+        self.assertIn(sentences[0].encode(), first.data)
+        self.assertIn(b"Show answer from page 1", first.data)
+        self.assertNotIn(sentences[1].encode(), first.data)
+        second = self.client.get(f"{overview}/lesson/2")
+        self.assertIn(b"PDF page 2", second.data)
+        self.assertIn(sentences[1].encode(), second.data)
+        full_notes = self.client.get(f"{overview}/notes")
+        self.assertIn(b"Full PDF Notes", full_notes.data)
+        self.assertIn(b"Read PDF page 1", full_notes.data)
+        self.assertIn(b"Read PDF page 2", full_notes.data)
+        self.assertTrue(all(sentence.encode() in full_notes.data for sentence in sentences))
+        self.assertEqual(self.client.get(f"{overview}/lesson/3").status_code, 404)
+        self.assertEqual(db.list_plans(1, path=self.database), [])
+
+        other_profile = db.add_student("Other learner", self.database)
+        with self.client.session_transaction() as browser:
+            browser["profile_id"] = other_profile
+        self.assertEqual(self.client.get(overview).status_code, 404)
+        self.assertEqual(self.client.get(f"{overview}/notes").status_code, 404)
+
+    def test_pdf_study_rejects_unreadable_uploads(self):
+        for content, message in [(b"invalid", b"not a readable PDF"), (pdf_bytes(), b"No readable text")]:
+            with self.subTest(message=message):
+                response = self.post("/study/pdf", [("pdf", (BytesIO(content), "invalid.pdf"))])
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(message, response.data)
+                self.assertNotIn(b"Start PDF Study", response.data)
+
+    def test_inline_pdf_start_bypasses_required_plan_fields(self):
+        dashboard = self.client.get("/").data
+        self.assertIn(b'id="start-pdf-notes" formaction="/study/pdf?start=1" formnovalidate', dashboard)
+        sentence = "Photosynthesis converts light energy into chemical energy stored in sugars."
+        response = self.post("/study/pdf?start=1", [
+            ("time_value", ""), ("pdf", (BytesIO(pdf_bytes(sentence)), "lesson.pdf")),
+        ])
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(urlsplit(response.location).path.endswith("/notes"))
+        self.assertIn(sentence.encode(), self.client.get(response.location).data)
+        self.assertEqual(db.list_plans(1, path=self.database), [])
+
+    def test_pdf_reader_has_detailed_notes_and_upgrades_saved_excerpt_lessons(self):
+        text = (
+            "Photosynthesis is a process that converts light energy into chemical energy. "
+            "Chlorophyll absorbs light in the chloroplast. The plant uses this energy to make sugars. "
+            "First, light reactions capture energy. Then the Calvin cycle uses carbon dioxide to build sugars. "
+            "For example, spinach leaves can use sunlight to make glucose. "
+            "Oxygen is released when water molecules split during the light reactions."
+        )
+        material_id = db.save_pdf_study(1, "saved.pdf", [], [{"page": 4, "passage": text}], self.database)
+        reader = self.client.get(f"/study/pdf/{material_id}/notes")
+        self.assertEqual(reader.status_code, 200)
+        for section in (b"Main ideas", b"Definitions", b"Steps, comparisons and other details", b"Examples"):
+            self.assertIn(section, reader.data)
+        self.assertIn(text.encode(), reader.data)
+        self.assertGreaterEqual(reader.data.count(b"Show answer from page 4"), 3)
+
+    def test_pdf_notes_render_original_graph_with_caption_and_private_image(self):
+        writer = PdfWriter()
+        writer.append(PdfReader(BytesIO(pdf_bytes("The graph shows temperature rising over time."))))
+        chart = writer.pages[0]
+        drawing = DecodedStreamObject()
+        drawing.set_data(chart.get_contents().get_data() + b"\n2 w 60 250 m 60 430 l S 60 250 m 450 250 l S 0 0 1 RG 60 260 m 200 300 l 450 420 l S")
+        chart[NameObject("/Contents")] = writer._add_object(drawing)
+        writer.append(PdfReader(BytesIO(pdf_bytes("This page contains text by itself."))))
+        upload = BytesIO()
+        writer.write(upload)
+        upload.seek(0)
+
+        response = self.post("/study/pdf?start=1", [("pdf", (upload, "chart.pdf"))])
+        self.assertEqual(response.status_code, 303)
+        base = urlsplit(response.location).path.removesuffix("/notes")
+        reader = self.client.get(response.location)
+        self.assertIn(b"Original PDF page preview", reader.data)
+        self.assertIn(b"What the PDF says about the visual", reader.data)
+        self.assertIn(f'{base}/visual/1'.encode(), reader.data)
+        self.assertNotIn(f'{base}/visual/2'.encode(), reader.data)
+        image = self.client.get(f"{base}/visual/1")
+        self.assertEqual(image.mimetype, "image/jpeg")
+        self.assertTrue(image.data.startswith(b"\xff\xd8\xff"))
+        self.assertEqual(self.client.get(f"{base}/visual/2").status_code, 404)
+
+        other_profile = db.add_student("Another reader", self.database)
+        with self.client.session_transaction() as browser:
+            browser["profile_id"] = other_profile
+        self.assertEqual(self.client.get(f"{base}/visual/1").status_code, 404)
+
+    def test_saved_frequency_exercise_renders_three_charts_from_unequal_intervals(self):
+        text = (
+            "4. The frequency distribution shows the time spent by 50 students.\n"
+            "Time spent (in hours) Number of students 0–5 4 5–10 7 10–20 16 20–30 13 30–50 10\n"
+            "(a) Calculate the frequency density. (b) Draw a histogram. (c) Draw the frequency polygon and ogive."
+        )
+        material = db.save_pdf_study(1, "worksheet.pdf", [], [{"page": 5, "passage": text}], self.database)
+        page = self.client.get(f"/study/pdf/{material}/notes")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.data.count(b'class="pdf-data-plot"'), 3)
+        self.assertEqual(page.data.count(b'class="pdf-plot-bar"'), 5)
+        self.assertIn(b"Question 4", page.data)
+        self.assertIn("0–5 · Frequency density 0.8".encode(), page.data)
+        self.assertIn("30–50 · Frequency density 0.5".encode(), page.data)
+        self.assertIn(b"2.5, 4", page.data)
+        self.assertIn(b"50, 50", page.data)
+
+    def test_saved_scatter_exercise_uses_data_and_instructions_on_consecutive_pages(self):
+        material = db.save_pdf_study(1, "worksheet.pdf", [], [
+            {"page": 5, "passage": "6. Study time and marks of 3 students: Student Study time (hours) Marks 1 2 42 2 3 48 3 4 51 5"},
+            {"page": 6, "passage": "(a) Draw a scatter plot."},
+        ], self.database)
+        page = self.client.get(f"/study/pdf/{material}/lesson/2")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Scatter plot", page.data)
+        self.assertEqual(page.data.count(b'class="pdf-plot-dot"'), 3)
+        self.assertNotIn(b'class="pdf-plot-line"', page.data)
 
     def test_invalid_pdf_is_reported_and_missing_csrf_is_rejected(self):
         response = self.submit_plan(upload=(BytesIO(b"invalid"), "invalid.pdf"))

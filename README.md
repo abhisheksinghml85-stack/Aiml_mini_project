@@ -135,13 +135,15 @@ Spare minutes are distributed toward configured duration targets, with more emph
 
 ## PDF behaviour
 
+On Home, click **Study Material (PDF)**, choose a file, and click **Start PDF Notes** under the file picker. Full PDF Notes collects the study notes, extracted page text, and practice questions in page order. Select **Study lesson by lesson** for the guided reader. Resources also has a separate upload page. PDF study works locally and does not require a subject, topic, or study time.
+
 - Maximum file size: 20 MiB. At most the first 180 pages are processed.
 - Text extraction is bounded; truncated or skipped pages produce feedback.
-- Password-protected or malformed files produce a clear error. Remove the upload to continue without it.
-- Image-only scans do not undergo OCR. The app falls back to built-in notes when no selectable relevant text is available.
-- Definitions, explanations, worked examples, formulas, practice answers and recaps are authored catalogue material, even when key points include PDF excerpts. The two sources remain clearly labelled.
+- Frequency tables and readable datasets in PDF exercises can produce histograms, frequency polygons, ogives, scatter plots and time-series graphs. Each generated graph has a table of the values used. Original diagrams and scans remain visible through their page previews.
+- Image-only PDFs can show page previews. Text-based notes require selectable text. Password-protected or malformed files need a readable copy.
+- Attaching a PDF to a regular plan adds matching excerpts to built-in catalogue material.
 - PDF text is escaped for HTML display and exports. It is treated as content, not instructions or executable code.
-- Raw PDF files are not saved to the application database. Selected excerpts, source filename and page numbers are retained in the saved plan.
+- The local database saves extracted PDF lessons and available visual previews for the current profile, plus cited excerpts for regular plans. The original PDF file is discarded after processing.
 
 ## Data and persistence
 

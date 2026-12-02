@@ -161,6 +161,7 @@ input[type=file]::file-selector-button { border: 1px solid #c5d5eb; color: #1948
 .session-actions { margin-top: 16px; }
 .study-material { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
 .study-material p { margin: 5px 0 0; }
+.study-material .button { margin-top: 12px; }
 input[type=checkbox] { width: 1rem; height: 1rem; accent-color: var(--blue); flex: none; }
 .topic-picker { position: relative; }
 .topic-popup { position: absolute; z-index: 2; top: calc(100% + 5px); left: 0; width: clamp(245px, 25vw, 370px); padding: 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; box-shadow: 0 9px 28px #18315b29; }
@@ -281,6 +282,36 @@ details > p { margin: .45rem 0 0; }
 .note-body pre { white-space: pre-wrap; padding: .75rem; background: #e9eef8; border-radius: 8px; }
 .stack-form { display: grid; gap: 12px; }
 .stack-form .button { justify-self: start; }
+.pdf-study { overflow-wrap: anywhere; }
+.pdf-reading { max-width: 900px; margin-inline: auto; }
+.pdf-study .note-body h2:first-child { margin-top: 0; }
+.pdf-lesson-notes .note-points li + li { margin-top: .5rem; }
+.note-body .pdf-source-list { list-style: none; padding-inline-start: 1rem; }
+.pdf-source-list li + li { margin-top: .35rem; }
+.pdf-page-preview { margin: 0; }
+.pdf-page-preview img { display: block; width: auto; max-width: 100%; max-height: 760px; margin-inline: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.pdf-page-preview figcaption { margin-top: .5rem; color: var(--muted); font-size: .9rem; text-align: center; }
+.pdf-full-section { margin-top: 24px; scroll-margin-top: 1rem; }
+.pdf-full-section + .pdf-full-section { border-top: 1px solid var(--line); padding-top: 20px; }
+.pdf-chart-exercise + .pdf-chart-exercise { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pdf-data-plot { margin: 1rem 0; padding: .7rem; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.pdf-data-plot figcaption { font-weight: 700; text-align: center; }
+.pdf-data-plot svg { display: block; width: 100%; max-width: 670px; margin-inline: auto; }
+.pdf-data-plot text { font: 14px system-ui, sans-serif; fill: #263b57; }
+.pdf-data-plot .pdf-plot-label { font-size: 16px; font-weight: 650; }
+.pdf-plot-grid { stroke: #dde6f3; }
+.pdf-plot-axis { fill: none; stroke: #526684; stroke-width: 1.35; }
+.pdf-plot-bar { fill: #4e80cb; stroke: #234976; stroke-width: 1; }
+.pdf-plot-line { fill: none; stroke: #285ba5; stroke-width: 2.5; }
+.pdf-plot-dot { fill: #285ba5; stroke: #fff; stroke-width: 1; }
+.pdf-chart-table { max-width: 100%; overflow-x: auto; }
+.pdf-chart-table th, .pdf-chart-table td { padding: .4rem .55rem; text-align: right; white-space: nowrap; }
+.pdf-chart-table tbody tr:nth-child(even) { background: #edf4fd; }
+@media (max-width: 540px) {
+  .pdf-data-plot text { font-size: 19px; }
+  .pdf-data-plot .pdf-plot-label { font-size: 20px; }
+}
+#pdf-study-info { margin: 0; }
 .alert { padding: .68rem .85rem; margin: 0 0 .85rem; border: 1px solid #bdceeb; border-radius: 8px; background: #e5efff; color: #1b426e; }
 .alert-error { background: #fff0ef; border-color: #eab9b5; color: #8a2323; }
 

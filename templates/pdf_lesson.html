@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% from 'pdf_notes_content.html' import study_notes, source_passage, practice, page_visual %}
+{% from 'pdf_chart.html' import generated_charts %}
+{% block content %}
+<div class="pdf-study pdf-reading">
+  <header class="page-heading">
+    <a class="back-link" href="{{ url_for('pdf_ready', material_id=material.id) }}">PDF overview</a>
+    <h1>{{ lesson.title or 'PDF study notes' }}</h1>
+    <p>{{ material.filename }} · PDF page {{ lesson.page }} · Lesson {{ number }} of {{ total }}</p>
+  </header>
+  {% if number == 1 %}{% for warning in material.warnings %}<p class="alert">{{ warning }}</p>{% endfor %}{% endif %}
+  <nav class="action-row reader-links" aria-label="PDF reading options">
+    <a class="button secondary" href="{{ url_for('pdf_full_notes', material_id=material.id) }}">Full PDF Notes</a>
+    {% if lesson.charts %}<a class="button secondary" href="#lesson-charts">View generated graphs</a>{% endif %}
+    {% if lesson.visual %}<a class="button secondary" href="#lesson-visual">Original page preview</a>{% endif %}
+    {% if lesson.blocks %}<a class="button secondary" href="#lesson-passage">Read page text</a>{% endif %}
+    {% if lesson.practice %}<a class="button secondary" href="#lesson-practice">Practice questions</a>{% endif %}
+  </nav>
+  {{ study_notes(lesson, 'lesson') }}
+  {{ generated_charts(lesson, 'lesson') }}
+  {{ page_visual(lesson, material, 'lesson') }}
+  {{ source_passage(lesson, 'lesson') }}
+  {{ practice(lesson, 'lesson') }}
+  <nav class="pagination" aria-label="PDF lesson navigation">
+    {% if number > 1 %}<a class="button secondary" href="{{ url_for('pdf_lesson', material_id=material.id, number=number-1) }}">Previous lesson</a>{% endif %}
+    {% if number < total %}<a class="button primary" href="{{ url_for('pdf_lesson', material_id=material.id, number=number+1) }}">Next lesson</a>
+    {% else %}<a class="button primary" href="{{ url_for('pdf_ready', material_id=material.id) }}">Finish</a>{% endif %}
+  </nav>
+</div>
+{% endblock %}
