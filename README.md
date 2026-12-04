@@ -210,7 +210,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Use the interpreter from your virtual environment in the commands above. Tests use temporary databases; they do not reset your study history. The core engine and storage tests also run with Python's standard unittest runner.
+Use the interpreter from your virtual environment in the commands above (for example, `.venv\Scripts\python -m pytest -q` on Windows). Tests use temporary databases; they do not reset your study history. The core engine and storage tests also run with Python's standard unittest runner.
 
 ## References
 
@@ -226,3 +226,4 @@ Built-in notes and self-checks are original educational summaries. They are inte
 
 - [Abhishek](https://github.com/abhisheksinghml85-stack)
 - [Harsh-Verma-01](https://github.com/Harsh-Verma-01/smartstudy_AI)
+- [Vaibhav Chaurasia (@chaurasiavaibhav7842-coder)](https://github.com/chaurasiavaibhav7842-coder)
