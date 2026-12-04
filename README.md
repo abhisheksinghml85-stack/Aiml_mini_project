@@ -28,6 +28,7 @@ If you prefer a fresh copy, extract and run it in a new folder; that copy starts
 3. Open that folder and **double-click `run_windows.bat`**.
 
 The launcher creates the project environment, installs the required packages on first use, and starts the app at **http://localhost:8501** with browser auto-open enabled. **The first setup needs internet.** Later launches reuse the installed packages; installation runs again only if `requirements.txt` changes.
+After setup, built-in study features work locally; internet is needed only for external reference links.
 
 Keep the launcher window open while using the app. Press **Ctrl+C** to stop it. If the browser does not open automatically, open **http://127.0.0.1:8501** after the server starts.
 
