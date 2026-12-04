@@ -28,10 +28,12 @@ If you prefer a fresh copy, extract and run it in a new folder; that copy starts
 3. Open that folder and **double-click `run_windows.bat`**.
 
 The launcher creates the project environment, installs the required packages on first use, and starts the app at **http://localhost:8501** with browser auto-open enabled. **The first setup needs internet.** Later launches reuse the installed packages; installation runs again only if `requirements.txt` changes.
+After setup, built-in study features work locally; internet is needed only for external reference links.
 
 Keep the launcher window open while using the app. Press **Ctrl+C** to stop it. If the browser does not open automatically, open **http://127.0.0.1:8501** after the server starts.
 
 Python is required. The launcher accepts Python 3.11–3.13 and prefers the tested Python 3.12. It binds the server to your own computer at `127.0.0.1:8501`.
+The `127.0.0.1` address is local to this computer and is not reachable from other devices on your network.
 
 ### Python runtime not found
 
@@ -171,6 +173,7 @@ On Home, click **Study Material (PDF)**, choose a file, and click **Start PDF No
 ## Data and persistence
 
 The app opens `var/smartstudy.sqlite3` on launch and creates it if needed. It applies additive bookmark and timer migrations to existing project databases.
+To back up study history, stop the app before copying this database file. Keep a copy of the `var` folder when updating the project.
 
 `smartstudy/db.py` contains additive, numbered schema migrations. Startup updates catalogue records and preserves saved plans and session history. SQL is parameterized, writes are transactional, and composite foreign keys prevent a plan item from referencing another subject's topic.
 
@@ -207,7 +210,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Use the interpreter from your virtual environment in the commands above. Tests use temporary databases; they do not reset your study history. The core engine and storage tests also run with Python's standard unittest runner.
+Use the interpreter from your virtual environment in the commands above (for example, `.venv\Scripts\python -m pytest -q` on Windows). Tests use temporary databases; they do not reset your study history. The core engine and storage tests also run with Python's standard unittest runner.
 
 ## References
 
@@ -218,3 +221,9 @@ Topic references are recorded in each subject JSON file and shown in the app. Im
 - [pypdf text extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
 
 Built-in notes and self-checks are original educational summaries. They are intended for revision and should be checked against your course material when exact terminology or syllabus boundaries matter.
+
+## Contributors
+
+- [Abhishek](https://github.com/abhisheksinghml85-stack)
+- [Harsh-Verma-01](https://github.com/Harsh-Verma-01/smartstudy_AI)
+- [Vaibhav Chaurasia (@chaurasiavaibhav7842-coder)](https://github.com/chaurasiavaibhav7842-coder)
