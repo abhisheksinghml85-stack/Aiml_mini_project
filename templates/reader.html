@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% from 'topic_check.html' import topic_check with context %}
+{% block content %}
+<header class="page-heading">
+  {% if plan %}
+  <a class="back-link" href="{{ url_for('view_plan', plan_id=plan.plan_id) }}">Study plan</a>
+  <p class="meta">{{ plan.subject_code }} · {{ block.minutes }} min for this topic</p>
+  {% else %}
+  <a class="back-link" href="{{ url_for('library', subject=topic.subject) }}">Subjects</a>
+  <p class="meta">{{ topic.subject }} · {{ topic.unit }}</p>
+  {% endif %}
+  <h1>{{ page_title }}</h1>
+</header>
+{% if plan and studying and (block.status != 'completed' or next_block) %}
+<div class="timer-strip" id="study-timer" data-deadline="{{ deadline or '' }}" data-start="{{ url_for('start_timer', plan_id=plan.plan_id) }}" data-token="{{ session.csrf_token }}">
+  <span>Session time left</span>
+  <time role="timer" id="timer-value">—</time>
+  <span class="visually-hidden" id="timer-status" role="status"></span>
+</div>
+{% elif not plan %}
+<div class="action-row reader-links">
+  <a class="button primary" href="{{ url_for('setup_study', subject=topic.subject, topic=topic.id) }}">Create study session</a>
+  <form method="post" action="{{ url_for('bookmark', code=topic.subject, topic_id=topic.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input type="hidden" name="saved" value="{{ 'no' if saved else 'yes' }}">
+    <button class="button secondary" type="submit">{{ icon('bookmark', 17) }} {{ 'Remove bookmark' if saved else 'Bookmark topic' }}</button>
+  </form>
+</div>
+{% endif %}
+<article class="panel note-body">
+  <p class="meta">{{ notes.get('source', 'Built-in notes') }}{% if notes.get('note_level') %} · {{ notes.note_level }}{% endif %}</p>
+  {% if notes.summary %}<p class="note-summary">{{ notes.summary }}</p>{% endif %}
+  {% if notes.bullets %}<h2>Key ideas</h2><ul class="note-points">{% for point in notes.bullets %}<li>{{ point.text }}{% if point.page is defined and point.page is not none %}<small>{{ notes.source_name or 'Uploaded PDF' }} · page {{ point.page }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if notes.explanations %}<h2>Understand the concept</h2>{% for entry in notes.explanations %}<h3>{{ entry.heading }}</h3><p>{{ entry.body }}</p>{% endfor %}{% endif %}
+  {% if notes.worked_example %}
+  <h2>Worked example</h2><p>{{ notes.worked_example.problem }}</p>
+  <ol>{% for step in notes.worked_example.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  <p class="answer"><strong>Result</strong> {{ notes.worked_example.answer }}</p>
+  {% elif notes.example %}<h2>Example</h2><p>{{ notes.example }}</p>{% endif %}
+  {% if notes.formulas %}<h2>Formulas and rules</h2>{% for formula in notes.formulas %}<h3>{{ formula.label }}</h3><pre><code>{{ formula.expression }}</code></pre><p>{{ formula.explanation }}</p>{% endfor %}{% endif %}
+  {% if notes.common_mistakes %}<h2>Common mistakes</h2><ul>{% for item in notes.common_mistakes %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  {% if notes.related_notes %}
+  <h2>Related concepts</h2>
+  {% for item in notes.related_notes %}
+  <h3>{{ item.name }}</h3>
+  <p>{{ item.summary }}</p>
+  <ul>{% for point in item.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+  {% if item.example %}<p><strong>Example</strong> {{ item.example }}</p>{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% if notes.recap %}<h2>Final recap</h2><ul>{% for item in notes.recap %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% elif notes.remember %}<p class="answer">{{ notes.remember }}</p>{% endif %}
+  {% if plan and plan.pdf_name and notes.get('source') == 'Built-in notes' %}<p class="muted">No matching PDF excerpt for this topic.</p>{% endif %}
+</article>
+{% if notes.practice_set %}
+<section class="panel section-gap practice-set" aria-labelledby="practice-title">
+  <h2 id="practice-title">Practice Set</h2>
+  <ol class="practice-questions">
+    {% for item in notes.practice_set %}<li>{% if item.topic %}<strong>{{ item.topic }}</strong><br>{% endif %}{{ item.question }}</li>{% endfor %}
+  </ol>
+  <details class="practice-answers">
+    <summary>Answers</summary>
+    <ol>{% for item in notes.practice_set %}<li>{{ item.answer }}</li>{% endfor %}</ol>
+  </details>
+</section>
+{% endif %}
+{% if plan %}
+<div class="panel section-gap reader-finish">
+  {{ topic_check(plan, block, studying=studying) }}
+  {% if studying and next_block %}<a class="button secondary" href="{{ url_for('read_plan', plan_id=plan.plan_id, topic_id=next_block.topic_id, study=1) }}">Next topic</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

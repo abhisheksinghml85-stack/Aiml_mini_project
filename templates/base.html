@@ -1,0 +1,40 @@
+{% from 'icons.html' import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }} · StudyDesk</title>
+  <link rel="icon" href="{{ url_for('static', filename='studydesk.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='study.css') }}">
+  <script src="{{ url_for('static', filename='study.js') }}" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Sidebar">
+    <a class="brand" href="{{ url_for('home') }}">
+      {{ icon('cap') }}
+      <span><strong>StudyDesk</strong><small>My Study Space</small></span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation">{{ icon('menu') }} <span>Menu</span></button>
+    <nav id="navigation" aria-label="Main navigation">
+      {% for key, endpoint, symbol, label in [
+        ('home', 'home', 'home', 'Home'), ('library', 'library', 'book', 'Subjects'),
+        ('notes', 'notes_history', 'notes', 'Notes'), ('plans', 'history', 'calendar', 'Study Plan'),
+        ('resources', 'resources', 'cap', 'Resources'), ('settings', 'settings', 'settings', 'Settings')] %}
+      <a class="nav-link{% if active == key %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if active == key %} aria-current="page"{% endif %}>
+        {{ icon(symbol) }} <span>{{ label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+  </aside>
+  <main id="main" tabindex="-1" class="main{% if active == 'home' %} main-home{% endif %}">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="alert{% if category == 'error' %} alert-error{% endif %}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

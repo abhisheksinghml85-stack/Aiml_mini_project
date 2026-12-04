@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="page-heading"><h1>Resources</h1><p>Study material and reference links for each subject.</p></header>
+<section class="panel">
+  <h2>Study Material (PDF)</h2>
+  <p>Upload a PDF and study it in short lessons with page references and practice checks.</p>
+  <a class="button primary" href="{{ url_for('upload_pdf') }}">Study a PDF</a>
+</section>
+<div class="library-grid section-gap">
+  {% for course in subjects %}
+  <section class="panel">
+    <p class="meta">{{ course.subject_code }}</p><h2>{{ course.name }}</h2>
+    <ul>{% for source in course.sources %}{% if source.url|safe_link %}<li><a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.label }}</a></li>{% endif %}{% endfor %}</ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

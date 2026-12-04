@@ -1,0 +1,75 @@
+{% macro study_notes(lesson, prefix) %}
+{% if lesson.groups %}
+<article class="panel note-body pdf-lesson-notes" id="{{ prefix }}-notes">
+  <h2>Study notes</h2>
+  {% for group in lesson.groups %}
+  <h3>{{ group.title }}</h3>
+  <ul class="note-points">
+    {% for point in group.points %}
+    <li>{% if point is mapping %}<strong>{{ point.term }}</strong> {{ point.explanation }}{% else %}{{ point }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</article>
+{% endif %}
+{% endmacro %}
+
+{% macro source_passage(lesson, prefix) %}
+{% if lesson.blocks %}
+<article class="panel section-gap note-body pdf-lesson-notes" id="{{ prefix }}-passage">
+  <h2>Read PDF page {{ lesson.page }}</h2>
+  {% for block in lesson.blocks %}
+    {% if block.kind == 'heading' %}
+    <h3>{{ block.text }}</h3>
+    {% elif block.kind == 'list' %}
+    {% if loop.first or loop.previtem.kind != 'list' %}<ul class="pdf-source-list" role="list">{% endif %}
+      <li>{{ block.text }}</li>
+    {% if loop.last or loop.nextitem.kind != 'list' %}</ul>{% endif %}
+    {% else %}
+    <p>{{ block.text }}</p>
+    {% endif %}
+  {% endfor %}
+</article>
+{% endif %}
+{% endmacro %}
+
+{% macro page_visual(lesson, material, prefix) %}
+{% if lesson.visual %}
+{% set visual_url = url_for('pdf_visual', material_id=material.id, page=lesson.page) %}
+<section class="panel section-gap note-body pdf-lesson-notes" id="{{ prefix }}-visual" aria-labelledby="{{ prefix }}-visual-title">
+  <h2 id="{{ prefix }}-visual-title">Original PDF page preview</h2>
+  <details{% if not lesson.charts %} open{% endif %}>
+    <summary>View the original page</summary>
+  <figure class="pdf-page-preview">
+    <a href="{{ visual_url }}" target="_blank" rel="noopener" aria-label="Enlarge the visual from PDF page {{ lesson.page }}">
+      <img src="{{ visual_url }}" alt="Original PDF page {{ lesson.page }}" loading="lazy" decoding="async">
+    </a>
+    <figcaption>Original PDF page {{ lesson.page }} · Select the image to enlarge it</figcaption>
+  </figure>
+  {% if lesson.visual.captions %}
+  <h3>What the PDF says about the visual</h3>
+  <ul class="note-points">{% for caption in lesson.visual.captions %}<li>{{ caption }}</li>{% endfor %}</ul>
+  {% endif %}
+  </details>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro practice(lesson, prefix) %}
+{% if lesson.practice %}
+<section class="panel section-gap practice-set note-body pdf-lesson-notes" id="{{ prefix }}-practice" aria-labelledby="{{ prefix }}-practice-title">
+  <h2 id="{{ prefix }}-practice-title">Check your understanding</h2>
+  <ol>
+    {% for item in lesson.practice %}
+    <li>
+      <p>{{ item.question }}</p>
+      <details class="practice-answers">
+        <summary>Show answer from page {{ lesson.page }}</summary>
+        <p>{{ item.answer }}</p>
+      </details>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endmacro %}

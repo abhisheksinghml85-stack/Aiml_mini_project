@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'topic_check.html' import topic_check with context %}
+{% block content %}
+<header class="page-heading heading-actions">
+  <div><a class="back-link" href="{{ url_for('history') }}">Study Plan</a><h1>{{ plan.subject_code }} Study Plan</h1><p>{{ plan.budget_minutes }} min · {{ done }}/{{ plan['items']|length }} topics complete</p></div>
+  {% if next_block %}<a class="button primary" href="{{ url_for('read_plan', plan_id=plan.plan_id, topic_id=next_block.topic_id, study=1) }}">Continue study</a>{% endif %}
+</header>
+<section class="panel">
+  <h2>Topics</h2>
+  {% for warning in plan.get('pdf_warnings', []) %}<p class="alert">{{ warning }}</p>{% endfor %}
+  <ul class="study-topics">
+    {% for item in plan['items'] %}
+    <li id="{{ item.topic_id }}">
+      {{ topic_check(plan, item, from_plan=true) }}
+      <a href="{{ url_for('read_plan', plan_id=plan.plan_id, topic_id=item.topic_id, study=1) }}">{{ item.name }}</a>
+      <span class="muted">{{ item.minutes }} min</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if plan.deferred %}<p class="muted deferred-topics">For later · {{ plan.deferred|map(attribute='name')|join(', ') }}</p>{% endif %}
+</section>
+<div class="plan-actions">
+  <a href="{{ url_for('adjust', plan_id=plan.plan_id) }}">Adjust time or topics</a>
+  <details>
+    <summary>Download notes</summary>
+    <div class="action-row">
+      <a href="{{ url_for('export', plan_id=plan.plan_id, file_type='html') }}">HTML</a>
+      <a href="{{ url_for('export', plan_id=plan.plan_id, file_type='md') }}">Markdown</a>
+    </div>
+  </details>
+</div>
+{% endblock %}

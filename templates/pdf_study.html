@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="session-setup pdf-study">
+  <header class="page-heading">
+    <a class="back-link" href="{{ url_for('home') }}">Home</a>
+    <h1>{{ page_title }}</h1>
+  </header>
+  <section class="panel">
+    {% if material %}
+    <h2>{{ material.filename }}</h2>
+    {% set total = material.lessons|length %}
+    <p>{{ total }} {{ 'lesson' if total == 1 else 'lessons' }} with study notes, page text and practice questions.</p>
+    {% for warning in material.warnings %}<p class="alert">{{ warning }}</p>{% endfor %}
+    <div class="action-row">
+      <a class="button primary" href="{{ url_for('pdf_lesson', material_id=material.id, number=1) }}">{{ icon('play', 20) }} Start PDF Study</a>
+      <a class="button secondary" href="{{ url_for('pdf_full_notes', material_id=material.id) }}">Full PDF Notes</a>
+      <a class="button secondary" href="{{ url_for('upload_pdf') }}">Upload another PDF</a>
+    </div>
+    {% else %}
+    {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+    <form class="stack-form" action="{{ url_for('upload_pdf', start=1) if start else url_for('upload_pdf') }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <div class="field">
+        <label for="pdf-study-file">Choose a PDF</label>
+        <input type="file" name="pdf" id="pdf-study-file" accept=".pdf,application/pdf" required aria-describedby="pdf-study-info">
+      </div>
+      <p class="muted" id="pdf-study-info">Choose a PDF up to 20 MB. Use selectable text for written notes. Scanned pages can appear as images.</p>
+      <button class="button primary" type="submit">{{ 'Start PDF Notes' if start else 'Upload PDF' }}</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

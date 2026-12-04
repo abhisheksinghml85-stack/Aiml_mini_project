@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set endpoint = 'notes_history' if show_notes else 'history' %}
+<header class="page-heading heading-actions">
+  <h1>{{ page_title }}</h1>
+  <a class="button primary" href="{{ url_for('setup_study', subject=subject) }}">Create study session</a>
+</header>
+<nav class="tabs" aria-label="Filter by subject">
+  <a href="{{ url_for(endpoint) }}"{% if not subject %} aria-current="page"{% endif %}>All subjects</a>
+  {% for course in subjects %}<a href="{{ url_for(endpoint, subject=course.subject_code) }}"{% if course.subject_code == subject %} aria-current="page"{% endif %}>{{ course.subject_code }}</a>{% endfor %}
+</nav>
+{% if not show_notes %}
+<section class="panel" aria-labelledby="progress-heading">
+  <div class="heading-actions progress-heading">
+    <h2 id="progress-heading">Progress</h2><span class="muted">{{ completed_count }} completed · {{ pending_count }} pending</span>
+  </div>
+  {% if not plans %}<p class="muted empty-progress">Create a session to track its topics here.</p>{% endif %}
+</section>
+<div class="progress-sessions">
+  {% for plan in plans %}
+  <section class="panel progress-session" aria-labelledby="session-{{ plan.plan_id }}">
+    <div class="heading-actions">
+      <div>
+        <h2 id="session-{{ plan.plan_id }}"><a href="{{ url_for('view_plan', plan_id=plan.plan_id) }}">{{ plan.subject_code }} · {{ plan.budget_minutes }}-minute plan</a></h2>
+        <p class="muted">{{ plan.created_at|localdate }}</p>
+      </div>
+      <span class="muted">{{ plan.completed }} of {{ plan.topics|length }} completed</span>
+    </div>
+    <progress value="{{ plan.completed }}" max="{{ plan.topics|length }}" aria-label="Topics completed"></progress>
+    <ul class="progress-topics">
+      {% for item in plan.topics %}
+      {% set done = item.status == 'completed' %}
+      <li>
+        <a href="{{ url_for('read_plan', plan_id=plan.plan_id, topic_id=item.topic_id, study=None if done else 1) }}">{{ item.name }}</a>
+        <span class="muted topic-duration">{{ item.minutes }} min</span>
+        <span class="topic-status {{ 'is-complete' if done else 'is-pending' }}">{{ 'Completed' if done else 'Pending' }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <details class="delete-session">
+      <summary>Delete session</summary>
+      <form method="post" action="{{ url_for('remove_plan', plan_id=plan.plan_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        {% if subject %}<input type="hidden" name="subject_filter" value="{{ subject }}">{% endif %}
+        <p class="muted">This deletes this session, its notes and its progress.</p>
+        <button type="submit" class="button danger small">Confirm delete</button>
+      </form>
+    </details>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="panel">
+  <h2>Saved notes</h2>
+  {% for plan in plans %}
+  <a class="list-row" href="{{ url_for('read_plan', plan_id=plan.plan_id) }}">
+    <span><strong>{{ plan.subject_code }} · {{ plan.budget_minutes }}-minute plan</strong><small>{{ plan.created_at|localdate }}</small></span>
+    {{ icon('chevron', 15) }}
+  </a>
+  {% else %}<p class="muted">No saved notes yet.</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

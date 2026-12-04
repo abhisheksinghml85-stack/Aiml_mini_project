@@ -1,0 +1,55 @@
+<section class="panel session-panel" aria-labelledby="session-title">
+  {% if not standalone %}<h2 id="session-title">{{ icon('target', 26) }} Create Study Session</h2>{% endif %}
+  <p class="panel-intro">Select subject, topics and time to start focused study.</p>
+  {% if error %}<p class="alert alert-error" role="alert">{{ error }}{% if draft.pdf_open %} Please select your PDF again.{% endif %}</p>{% endif %}
+  <form action="{{ url_for('create_plan') }}" method="post" enctype="multipart/form-data" id="study-form">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input type="hidden" name="request_key" value="{{ request_key }}">
+    {% if standalone %}<input type="hidden" name="standalone" value="yes">{% endif %}
+    <div class="session-fields">
+      <div class="field">
+        <label for="subject">Subject</label>
+        <select id="subject" name="subject">
+          {% for course in subjects %}<option value="{{ course.subject_code }}" {% if subject == course.subject_code %}selected{% endif %}>{{ course.subject_code }} - {{ course.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="topic-control">
+        <label for="topic-search">Topic(s)</label>
+        <div class="topic-picker" id="topic-picker">
+          <input id="topic-search" type="search" autocomplete="off" placeholder="Search topics…" aria-controls="topic-suggestions">
+          <div class="topic-popup" id="topic-suggestions" role="group" aria-label="Topic suggestions" hidden>
+            <div id="topic-options" class="topic-options"></div>
+            <p class="muted" id="topic-feedback" role="status" hidden></p>
+          </div>
+        </div>
+        <noscript>Topic selection requires JavaScript.</noscript>
+      </div>
+      {% set hours = draft.get('time_unit') == 'hours' %}
+      <div class="field">
+        <label for="study-time">Study Time</label>
+        <div class="time-fields">
+          <input type="number" id="study-time" name="time_value" value="{{ draft.get('time_value', draft.get('budget_minutes', '')) }}" min="{{ '0.01' if hours else 1 }}" max="{{ max_hours if hours else max_study }}" step="{{ 'any' if hours else 1 }}" data-max-minutes="{{ max_study }}" required>
+          <select id="time-unit" name="time_unit" aria-label="Study time unit">
+            <option value="minutes" {% if not hours %}selected{% endif %}>Minutes</option>
+            <option value="hours" {% if hours %}selected{% endif %}>Hours</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="selected-topics" class="selected-topics" aria-label="Selected topics"></div>
+    <div class="session-actions">
+      <button type="submit" class="button primary" id="start-study" disabled>{{ icon('play', 20) }} <span>Start Study</span></button>
+      <a href="{{ url_for('upload_pdf') }}" data-open-pdf>Study from PDF</a>
+    </div>
+    <div id="study-material" class="study-material" {% if not draft.get('pdf_open') and not draft.get('pdf_name') %}hidden{% endif %}>
+      <div class="field" id="pdf">
+        <label for="study-pdf">Study Material (PDF)</label>
+        <input type="file" name="pdf" id="study-pdf" accept=".pdf,application/pdf" aria-describedby="pdf-info">
+      </div>
+      <p class="muted" id="pdf-info">Choose a PDF up to 20 MB. Selectable text becomes study notes, and detected graphs or diagrams appear alongside them.</p>
+      {% if draft.get('pdf_name') %}<p class="muted">Reattach {{ draft.pdf_name }} to use it in the new plan.</p>{% endif %}
+      <button type="submit" class="button primary" id="start-pdf-notes" formaction="{{ url_for('upload_pdf', start=1) }}" formnovalidate>{{ icon('play', 20) }} <span>Start PDF Notes</span></button>
+    </div>
+  </form>
+</section>
+<script type="application/json" id="study-data">{{ {'options': options, 'selected': draft.get('selected_ids', [])}|tojson }}</script>

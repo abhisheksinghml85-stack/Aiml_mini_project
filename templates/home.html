@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="welcome">
+  <div>
+    <h1>Hi, {{ g.profile.display_name }} <span aria-hidden="true">👋</span></h1>
+    <p>Stay consistent, keep learning!</p>
+  </div>
+  <span class="today">{{ icon('calendar', 18) }} {{ today }}</span>
+</header>
+
+<section class="study-banner" aria-label="Plan, study, revise and practice">
+  <div class="study-steps" aria-hidden="true">
+    <span>Plan</span>{{ icon('chevron', 19) }}<span>Study</span>{{ icon('chevron', 19) }}<span>Revise</span>{{ icon('chevron', 19) }}<span>Practice</span>
+  </div>
+</section>
+
+<section class="subject-grid" aria-label="Browse subjects">
+  {% for course in subjects %}
+  {% set code = course.subject_code %}
+  <a class="subject-card subject-{{ code|lower }}" href="{{ url_for('library', subject=code) }}">
+    <span class="subject-icon">{{ icon({'DBMS':'laptop','OS':'screen','CN':'network','ML':'chart'}.get(code, 'book'), 30) }}</span>
+    <span class="subject-text"><strong>{{ code }}</strong><small>{{ course.topic_count }} Topics</small></span>
+    {{ icon('chevron', 16) }}
+  </a>
+  {% endfor %}
+</section>
+
+<div class="desk-grid">
+  {% include 'session_form.html' %}
+
+  <section class="panel quick-panel" aria-labelledby="quick-title">
+    <h2 id="quick-title">{{ icon('notes', 25) }} Quick Access</h2>
+    <a class="quick-link" href="{{ url_for('notes_history') }}">{{ icon('file', 22) }} <span>My Notes</span>{{ icon('chevron', 15) }}</a>
+    <a class="quick-link" href="{{ url_for('upload_pdf') }}" data-open-pdf><span class="pdf-mark" aria-hidden="true">PDF</span><span>Study Material (PDF)</span>{{ icon('chevron', 15) }}</a>
+    <a class="quick-link" href="{{ url_for('important') }}">{{ icon('bookmark', 22) }} <span>Important Topics</span>{{ icon('chevron', 15) }}</a>
+  </section>
+</div>
+
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% from 'pdf_notes_content.html' import study_notes, source_passage, practice, page_visual %}
+{% from 'pdf_chart.html' import generated_charts %}
+{% block content %}
+<div class="pdf-study pdf-reading">
+  <header class="page-heading">
+    <a class="back-link" href="{{ url_for('pdf_ready', material_id=material.id) }}">PDF overview</a>
+    <h1>Full PDF Notes</h1>
+    <p>{{ material.filename }} · {{ lessons|length }} {{ 'lesson' if lessons|length == 1 else 'lessons' }}</p>
+  </header>
+  <div class="action-row reader-links">
+    <a class="button secondary" href="{{ url_for('pdf_lesson', material_id=material.id, number=1) }}">Study lesson by lesson</a>
+  </div>
+  {% for warning in material.warnings %}<p class="alert">{{ warning }}</p>{% endfor %}
+  {% if lessons|length > 1 %}
+  <details class="panel" id="pdf-contents">
+    <summary>Jump to a lesson</summary>
+    <ol>
+      {% for lesson in lessons %}
+      <li><a href="#pdf-lesson-{{ loop.index }}">Lesson {{ loop.index }} · PDF page {{ lesson.page }}{% if lesson.title %} · {{ lesson.title }}{% endif %}</a></li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+  {% for lesson in lessons %}
+  {% set prefix = 'pdf-lesson-' ~ loop.index %}
+  <section class="pdf-full-section" id="{{ prefix }}" aria-labelledby="{{ prefix }}-title">
+    <header class="page-heading">
+      <h2 id="{{ prefix }}-title">{{ lesson.title or 'PDF page ' ~ lesson.page }}</h2>
+      <p>Lesson {{ loop.index }}{% if lesson.title %} · PDF page {{ lesson.page }}{% endif %}</p>
+    </header>
+    {{ study_notes(lesson, prefix) }}
+    {{ generated_charts(lesson, prefix) }}
+    {{ page_visual(lesson, material, prefix) }}
+    {{ source_passage(lesson, prefix) }}
+    {{ practice(lesson, prefix) }}
+    {% if lessons|length > 1 %}<a class="back-link section-gap" href="#pdf-contents">Back to lesson list</a>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
