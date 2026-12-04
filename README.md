@@ -225,3 +225,4 @@ Built-in notes and self-checks are original educational summaries. They are inte
 ## Contributors
 
 - [Abhishek](https://github.com/abhisheksinghml85-stack)
+- [Harsh-Verma-01](https://github.com/Harsh-Verma-01/smartstudy_AI)
