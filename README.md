@@ -4,6 +4,12 @@
 
 Choose a subject, select topics, and enter your study time in minutes or hours. Selecting a topic from Subjects opens a dedicated session setup. Start Study opens time-sized notes, a Practice Set with a separate answer key, and a live countdown. You can attach a PDF for cited excerpts.
 
+## Live demo
+
+Try StudyDesk in your browser: [Open the deployed app](https://smartstudy-ai-eta.vercel.app/).
+
+The hosted app opens with a Demo Student profile. Please avoid entering private student information or uploading sensitive files.
+
 ## StudyDesk dashboard
 
 - A navy sidebar, pastel subject cards, quick access to saved notes and PDF upload, and a topic bookmark list.
