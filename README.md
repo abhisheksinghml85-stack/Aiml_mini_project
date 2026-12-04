@@ -110,18 +110,18 @@ Open **Subjects** for the full catalogue notes before creating a plan.
 
 In **Subjects → ML**, choose **Random Forest** in **Search model** and try `separate categories with a maximum margin`. The model ranks **Support Vector Machines** first. You can run the same search with Decision Tree or Logistic Regression. The selected model runs for queries without a direct name, alias, or unit match.
 
-Each training row pairs a study question with a candidate topic from the same subject. The topic that supplied the question gets label 1 and the others get label 0. The four inputs measure word and character similarity to the topic name and aliases, word similarity to the notes, and how many query terms appear in the notes. Logistic Regression learns weights for the inputs. Decision Tree learns threshold rules. Random Forest trains 48 trees on resampled training rows, considers random subsets of features at each split, and averages the trees' relevance scores.
+Each training row pairs a study question with a candidate topic from the same subject. The topic that supplied the question gets label 1 and the others get label 0. Eight features measure similarity to names and aliases, summaries and key points, complete explanations, and the best matching explanation section. The index uses explanatory text and excludes the labelled prompts. Logistic Regression learns feature weights, Decision Tree learns threshold rules, and Random Forest averages relevance scores from 48 trees.
 
 The evaluation used 775 training questions and 204 held-out catalogue questions. Every question from a held-out source topic stayed out of the evaluation model's training set. All topics remained searchable so the models could rank the same candidates.
 
 | Model | Top 1 | Top 3 | Top 3 after search cutoff |
 | --- | ---: | ---: | ---: |
 | TF-IDF baseline | 51.0% | 68.6% | — |
-| Logistic Regression | 62.3% | 77.9% | 73.0% |
-| Decision Tree | 54.4% | 73.5% | 66.2% |
-| Random Forest | 58.8% | 76.0% | 66.2% |
+| Logistic Regression | 69.61% | 87.75% | 81.86% |
+| Decision Tree | 67.16% | 81.86% | 76.47% |
+| Random Forest | 70.10% | 87.25% | 74.02% |
 
-Logistic Regression is the default because it gave the highest top-1 result. The shipped models were refitted on all 979 labelled questions covering 245 topics. The table measures catalogue questions. Real student queries may perform differently. [Training results](smartstudy/topic_model.json)
+Logistic Regression is the default because it returned the correct topic in the first three after the cutoff most often. Random Forest had the highest unfiltered Top-1 score. On the same holdout, the previous Logistic Regression scored 62.25% Top-1 and 77.94% Top-3. A three-fold, source-topic-grouped comparison inside the training data also favored the expanded feature set. The shipped models were refitted on all 979 labelled questions covering 245 topics. The table measures catalogue questions. Real student queries may perform differently. [Training results](smartstudy/topic_model.json)
 
 To retrain after editing the catalogue, run the command below with the app's Python environment and restart the app. Training uses the bundled data and runs locally.
 

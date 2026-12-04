@@ -26,7 +26,7 @@ Selected topic ka confidence low ho to uski study need zyada hoti hai. Configure
 
 ### 5 Live demonstration
 
-1. **Subjects → ML** kholo. **Search model** mein **Random Forest** select karo aur `separate categories with a maximum margin` search karo. **Support Vector Machines** pehla result hai. Same query par Decision Tree select karke dekho ki ranking kaise badalti hai. Phir study plan ke demo ke liye DBMS mein Normalization ya Functional Dependencies select karo.
+1. **Subjects → ML** kholo. **Search model** mein **Random Forest** select karo aur `separate categories with a maximum margin` search karo. **Support Vector Machines** pehla result hai. Decision Tree mein bhi is query ka expected first result SVM hai. Models compare karne ke liye held-out scores dikhao. Phir study plan ke demo ke liye DBMS mein Normalization ya Functional Dependencies select karo.
 2. Confidence 2/5 aur time 45 minutes set karo. Agar fundamentals pehle se aate hain, prerequisite familiarity checkbox choose karo; otherwise refresher order dikhane ke liye unchecked rakho.
 3. PDF ke bina plan generate karo. Explain karo ki built-in notes se feature independently kaam karta hai.
 4. Schedule mein order aur minute total dikhao. Short notes open karke definition, concept explanation, worked steps, common mistakes aur practice-answer reveal dikhao. Reading estimate sirf estimate hai; example solve karna extra time le sakta hai.
@@ -66,7 +66,7 @@ Catalogue ke 245 topics se 979 questions mile. Har question ko usi subject ke to
 
 ### Kaunsa model best perform karta hai?
 
-204 test questions mein Logistic Regression ne labelled topic ko 62.3% baar pehle rank par rakha, Random Forest ne 58.8% baar, aur Decision Tree ne 54.4% baar. TF-IDF baseline 51.0% tha. Isliye Logistic Regression default hai aur teenon models Subjects page par try kar sakte ho. [Evaluation results](../smartstudy/topic_model.json)
+204 held-out questions par Top-1 scores Logistic Regression 69.61%, Random Forest 70.10%, Decision Tree 67.16%, aur TF-IDF baseline 50.98% the. Logistic Regression default hai kyunki Top-3 after cutoff mein iska score sabse achha tha, 81.86%. Expanded features mein full explanation aur best matching explanation section ki similarity bhi hai. [Evaluation results](../smartstudy/topic_model.json)
 
 ### Confidence score kya hai?
 

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyDesk ML Models and Accuracy</title>
+<style>
+body{margin:0;background:#f0f4fa;color:#182639;font:16px/1.55 system-ui,sans-serif}
+main{box-sizing:border-box;max-width:960px;margin:22px auto;padding:clamp(16px,4vw,40px);background:white;border:1px solid #d8e2ef;border-radius:12px}
+h1,h2,p{margin:0 0 .65rem}h1{line-height:1.15}h2{margin-top:1.5rem}
+table{border-collapse:collapse;width:100%;margin:.6rem 0 1rem}th,td{border:1px solid #d8e2ef;padding:.55rem .65rem;text-align:left;vertical-align:top}th{background:#edf5ff}
+.scroll{overflow-x:auto}a{color:#174d89}li+li{margin-top:.35rem}
+blockquote{margin:1rem 0;padding:.8rem 1rem;border-left:4px solid #6c9bcf;background:#edf5ff}
+@media print{body,main{background:white}main{margin:0;max-width:none;padding:0;border:0}tr,blockquote{break-inside:avoid}h2{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>StudyDesk ML Models and Accuracy</h1>
+<p>The trained models rank CS syllabus topics for a student’s study question. The input to a classifier is a question paired with a candidate topic from the selected subject. The output is a relevance score used to order the results.</p>
+
+<h2>1. Models and exact code locations</h2>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>Working and settings</th><th>Code</th></tr></thead>
+<tbody>
+<tr><td><strong>Logistic Regression</strong></td><td>Learns weights for eight relevance features and maps their weighted combination to a relevance score. Uses balanced class weights. Cutoff <strong>0.73</strong>. Default because it gave the best Top-3 and Top-3-after-cutoff results.</td><td><a href="../smartstudy/train_topic_model.py">train_topic_model.py</a>, line 56</td></tr>
+<tr><td><strong>Decision Tree</strong></td><td>Learns threshold-based rules on the feature values. Maximum depth <strong>5</strong>, minimum samples per leaf <strong>12</strong>, balanced class weights and seed <strong>42</strong>. Cutoff <strong>0.85</strong>.</td><td><a href="../smartstudy/train_topic_model.py">train_topic_model.py</a>, line 57</td></tr>
+<tr><td><strong>Random Forest</strong></td><td>Averages the relevance scores of <strong>48 trees</strong>. Maximum depth <strong>7</strong>, minimum samples per leaf <strong>25</strong>, square-root feature sampling, balanced class weights and seed <strong>42</strong>. Cutoff <strong>0.72</strong>.</td><td><a href="../smartstudy/train_topic_model.py">train_topic_model.py</a>, line 60</td></tr>
+<tr><td>TF-IDF notes baseline</td><td>Ranks by word similarity between the query and the notes. It is the comparison baseline.</td><td><a href="../smartstudy/train_topic_model.py">train_topic_model.py</a>, line 82</td></tr>
+</tbody></table></div>
+
+<h2>2. Accuracy on 204 held-out queries</h2>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>Top-1</th><th>Top-3</th><th>Top-3 after cutoff</th></tr></thead>
+<tbody>
+<tr><td>TF-IDF notes baseline</td><td>50.98% (104/204)</td><td>68.63% (140/204)</td><td>—</td></tr>
+<tr><td><strong>Logistic Regression</strong></td><td><strong>69.61% (142/204)</strong></td><td><strong>87.75% (179/204)</strong></td><td><strong>81.86% (167/204)</strong></td></tr>
+<tr><td>Decision Tree</td><td>67.16% (137/204)</td><td>81.86% (167/204)</td><td>76.47% (156/204)</td></tr>
+<tr><td>Random Forest</td><td>70.10% (143/204)</td><td>87.25% (178/204)</td><td>74.02% (151/204)</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Top-1</strong> means the correct topic was ranked first. Logistic Regression improved Top-1 by <strong>18.63 percentage points</strong> over the baseline.</li>
+<li><strong>Top-3</strong> means the correct topic appeared among the first three candidates.</li>
+<li><strong>Top-3 after cutoff</strong> also requires that the correct topic’s relevance score meets the model’s configured minimum.</li>
+</ul>
+<p><strong>Previous model comparison:</strong> Logistic Regression rose from 62.25% to 69.61% Top-1, and from 77.94% to 87.75% Top-3 on the same holdout. Random Forest had the highest raw Top-1, while Logistic Regression led after the cutoff. Grouped validation on the training portion also favored the expanded feature set.</p>
+<p>The reported scores measure catalogue topic retrieval. Questions were held out by source topic, and the full catalogue remained available as the search index. Evaluation on independent student queries is future work. Precision, recall, F1 and ROC-AUC are outside the saved evaluation report. <a href="../smartstudy/topic_model.json">Saved evaluation report</a></p>
+
+<h2>3. Dataset, labels and training split</h2>
+<table>
+<thead><tr><th>Subject</th><th>Topics</th><th>Labelled queries</th></tr></thead>
+<tbody>
+<tr><td><a href="../data/dbms.json">DBMS</a></td><td>58</td><td>232</td></tr>
+<tr><td><a href="../data/os.json">Operating Systems</a></td><td>58</td><td>232</td></tr>
+<tr><td><a href="../data/cn.json">Computer Networks</a></td><td>63</td><td>252</td></tr>
+<tr><td><a href="../data/ml.json">Machine Learning</a></td><td>66</td><td>263</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>245</strong></td><td><strong>979</strong></td></tr>
+</tbody></table>
+<ul>
+<li><strong>Query source:</strong> authored self-check questions, practice questions and worked-example prompts. Repeated prompts within a topic are removed.</li>
+<li><strong>Labels:</strong> question paired with its source topic gets label <strong>1</strong>. Pairing it with other topics from the same subject gives label <strong>0</strong>.</li>
+<li><strong>Evaluation split:</strong> <strong>775 training queries</strong> (47,606 pairs) and <strong>204 held-out queries</strong> (12,540 pairs). The split is grouped by source topic within each subject, with seed 42.</li>
+<li><strong>Final fitted models:</strong> after evaluation, all three models are refitted on all <strong>979 queries</strong> and <strong>60,146 pairs</strong>. There is one positive pair per query, approximately 1.63% positive overall. This is why ranking metrics and balanced weights are useful.</li>
+</ul>
+
+<h2>4. Text preprocessing and eight features</h2>
+<p>The app builds a subject-level TF-IDF index. The feature extractor converts each query–topic pair into eight numeric features. The expanded features use authored explanations and keep the labelled prompts outside the index.</p>
+<table>
+<thead><tr><th>Feature</th><th>What it measures</th></tr></thead>
+<tbody>
+<tr><td><code>name_words</code></td><td>TF-IDF word similarity to the topic’s name and aliases, using unigrams and bigrams.</td></tr>
+<tr><td><code>notes_words</code></td><td>TF-IDF similarity to the topic’s summary and key points, with English stop words removed.</td></tr>
+<tr><td><code>name_characters</code></td><td>TF-IDF similarity to the name and aliases using 3–5 character fragments. Helps with partial terms and spelling variants.</td></tr>
+<tr><td><code>notes_term_coverage</code></td><td>Fraction of analyzed query terms present in the candidate notes.</td></tr>
+<tr><td><code>extended_notes_words</code> and <code>extended_notes_characters</code></td><td>Word and character similarity to the complete explanations plus summary and key points.</td></tr>
+<tr><td><code>explanation_words</code> and <code>explanation_characters</code></td><td>Best word and character match to a single authored explanation section.</td></tr>
+</tbody></table>
+<p><a href="../smartstudy/topic_model.py">Feature code</a>, line 62.</p>
+
+<h2>5. How models connect to the app</h2>
+<ol>
+<li>Under <strong>Subjects → Search model</strong>, the user selects a classifier. Flask handles the selection in <a href="../app.py">app.py</a>, line 274.</li>
+<li><a href="../smartstudy/catalog.py">catalog.py</a>, line 86 checks names, aliases and units first. The trained ranker handles a query when that first search yields no match.</li>
+<li><a href="../smartstudy/topic_model.py">topic_model.py</a>, line 85 loads the shared <a href="../smartstudy/topic_models.joblib">topic_models.joblib</a> artifact. Line 98 calls <code>predict_proba</code> to score the candidates. The results are sorted and filtered using the model cutoff.</li>
+<li>The user selects the topic, enters a study time and opens the notes. Python planning rules determine the schedule and note depth.</li>
+</ol>
+<p><strong>Example:</strong> Choose <strong>Subjects → ML → Random Forest</strong> and search <code>separate categories with a maximum margin</code>. The verified model ranks <strong>Support Vector Machines</strong> first.</p>
+
+<h2>6. PDF NLP is a separate pipeline</h2>
+<p>For PDF-based study plans, pypdf extracts text and page numbers. The app shortlists candidate sentences, calculates TF-IDF cosine similarity and, when there are enough candidates, fits TruncatedSVD to the PDF text. It combines <strong>70% lexical similarity</strong> and <strong>30% latent similarity</strong>, penalizes redundancy and returns selected excerpts with page citations. The project has functional tests for extraction, retrieval and citations. A separate quantitative PDF relevance score would require labelled correct excerpts. <a href="../smartstudy/notes.py">notes.py</a>, lines 160–214.</p>
+
+<h2>Viva answer</h2>
+<blockquote>“We compared three trained topic rankers on 204 held-out questions. Logistic Regression ranked the correct topic first for 142 questions and in the top three for 179. Its Top-1 retrieval accuracy was 69.61%, compared with 50.98% for the TF-IDF baseline. It returned the correct topic in the top three after the cutoff most often, so it became our default. The model was evaluated on catalogue-derived questions, and independent student queries are our next evaluation step.”</blockquote>
+</main>
+</body>
+</html>

@@ -10,13 +10,14 @@ import joblib
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupKFold, train_test_split
 from sklearn.tree import DecisionTreeClassifier
 
 from smartstudy.catalog import load_catalog
 from smartstudy.topic_model import DEFAULT_TOPIC_MODEL, FEATURES, MODEL_PATH, REPORT_PATH, topic_features
 
 SEED = 42
+ORIGINAL_FEATURE_COUNT = 4
 MODEL_CUTOFFS = {
     "logistic_regression": 0.73,
     "decision_tree": 0.85,
@@ -41,7 +42,7 @@ def labelled_queries(topics: list[dict]) -> tuple[list[str], np.ndarray]:
 
 
 def training_pairs(groups: list[tuple[np.ndarray, np.ndarray]]) -> tuple[np.ndarray, np.ndarray]:
-    examples = np.concatenate([features.reshape(-1, len(FEATURES)) for features, _ in groups])
+    examples = np.concatenate([features.reshape(-1, features.shape[-1]) for features, _ in groups])
     labels = np.concatenate([
         (targets[:, None] == np.arange(features.shape[1])).ravel()
         for features, targets in groups
@@ -92,6 +93,28 @@ def evaluate(models: dict, test: list[tuple[np.ndarray, np.ndarray]]) -> dict:
     return metrics
 
 
+def validate_features(train: list[tuple[np.ndarray, np.ndarray]]) -> dict:
+    """Compare feature sets with grouped folds inside the training portion."""
+    splits = [list(GroupKFold(n_splits=3).split(features, groups=targets)) for features, targets in train]
+    results = {}
+    for name, count in (("original_features", ORIGINAL_FEATURE_COUNT), ("expanded_features", len(FEATURES))):
+        scored = []
+        for fold in range(3):
+            groups = [
+                (features[folds[fold][0], :, :count], targets[folds[fold][0]])
+                for (features, targets), folds in zip(train, splits)
+            ]
+            examples, labels = training_pairs(groups)
+            model = LogisticRegression(class_weight="balanced").fit(examples, labels)
+            for (features, targets), folds in zip(train, splits):
+                rows = folds[fold][1]
+                candidates = features[rows, :, :count]
+                scores = model.predict_proba(candidates.reshape(-1, count))[:, 1]
+                scored.append((scores.reshape(candidates.shape[:2]), targets[rows]))
+        results[name] = ranking_metrics(scored, MODEL_CUTOFFS[DEFAULT_TOPIC_MODEL])
+    return results
+
+
 def main() -> None:
     train, test, all_groups = [], [], []
     topic_count = 0
@@ -108,6 +131,7 @@ def main() -> None:
         all_groups.append((features, targets))
         topic_count += len(topics)
 
+    validation = validate_features(train)
     metrics = evaluate(fit_models(train), test)
     models = fit_models(all_groups)
     artifact = {
@@ -124,6 +148,7 @@ def main() -> None:
         "fitted_queries": sum(len(targets) for _, targets in all_groups),
         "fitted_pairs": sum(features.shape[0] * features.shape[1] for features, _ in all_groups),
         "score_cutoffs": MODEL_CUTOFFS,
+        "training_feature_validation": validation,
         "holdout_metrics": metrics,
     }
     contents = json.dumps(report, indent=2) + "\n"

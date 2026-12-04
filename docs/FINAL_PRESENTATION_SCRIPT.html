@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyDesk · Final Project Presentation Script</title>
+<style>
+:root { color-scheme: light; --ink:#172337; --muted:#485a72; --line:#d8e2ef; --blue:#174d89; --paper:#fff; --tint:#edf5ff; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:#f0f4fa; font:16px/1.55 system-ui,sans-serif; }
+main { max-width:980px; margin:24px auto; padding:clamp(18px,4vw,48px); background:var(--paper); border:1px solid var(--line); border-radius:14px; }
+h1,h2,h3,p { margin:0 0 .65rem; }
+h1 { font-size:clamp(1.85rem,5vw,3rem); line-height:1.1; }
+h2 { margin-top:2.1rem; border-bottom:1px solid var(--line); padding-bottom:.4rem; }
+h3 { margin-top:1.15rem; }
+a { color:var(--blue); }
+nav { display:flex; flex-wrap:wrap; gap:.4rem .9rem; margin:18px 0; }
+.tag, small { color:var(--muted); }
+.tag { display:block; margin-bottom:.45rem; }
+blockquote, aside { margin:.8rem 0; padding:.8rem 1rem; border-left:4px solid #6c9bcf; background:var(--tint); }
+blockquote p:last-child, aside p:last-child { margin-bottom:0; }
+ul,ol { padding-left:1.4rem; margin:.55rem 0 .9rem; }
+li + li { margin-top:.25rem; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; margin:.65rem 0 1rem; }
+th,td { text-align:left; vertical-align:top; border:1px solid var(--line); padding:.5rem .65rem; }
+th { background:var(--tint); }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f7fc; border:1px solid var(--line); padding:.8rem; border-radius:7px; }
+code { overflow-wrap:anywhere; }
+@media (max-width:650px) { main { margin:0; border:0; border-radius:0; } th,td { padding:.4rem; } }
+@media print {
+  body,main { background:white; }
+  main { width:auto; max-width:none; margin:0; padding:0; border:0; }
+  nav { display:none; }
+  h2,h3 { break-after:avoid; }
+  tr,blockquote,pre { break-inside:avoid; }
+  a { color:inherit; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <small class="tag">Panel script · Live demo · Technical viva</small>
+  <h1>StudyDesk / SmartStudy AI</h1>
+  <p>Final project presentation script for a 15-minute panel slot</p>
+  <p><strong>Team number</strong> [Fill in] &nbsp; <strong>Team members</strong> [Fill in] &nbsp; <strong>Report title</strong> [Use the signed report’s exact title]</p>
+</header>
+<nav aria-label="Contents">
+  <a href="#timeline">Timing</a><a href="#slides">Five slides</a><a href="#demo">Live demo</a><a href="#viva">Technical viva</a><a href="#code">Code map</a><a href="#closing">Closing and readiness</a>
+</nav>
+<aside>
+  <p><strong>Core story.</strong> A student describes a study question in ordinary language. StudyDesk finds the relevant syllabus topic and builds a study session around the time available.</p>
+  <p><strong>Three distinct components.</strong> Supervised ML ranks syllabus topics. PDF NLP retrieves relevant source sentences. Python rules allocate study time and choose note depth. The timer and progress are part of the application workflow.</p>
+  <p><strong>Verified build.</strong> The retrained model build passed 76 automated tests. Use the local app for the ML demo.</p>
+  <p><a href="http://127.0.0.1:8502">Open local demo</a> · <a href="presentation-demo.pdf">Open verified demo PDF</a> · <a href="https://github.com/abhisheksinghml85-stack/Aiml_mini_project">GitHub repository</a> · <a href="../smartstudy/topic_model.json">Training metrics</a></p>
+</aside>
+
+<h2 id="timeline">1. Timing and opening</h2>
+<table>
+<thead><tr><th>Time</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>0:00–0:45</td><td>Hand over the mentor-signed report. Introduce team number, names and project title.</td></tr>
+<tr><td>0:45–5:45</td><td>Present five slides. Problem, solution, survey, architecture and ML evaluation.</td></tr>
+<tr><td>5:45–10:30</td><td>Demonstrate model search, timed notes, progress and PDF Study.</td></tr>
+<tr><td>10:30–15:00</td><td>Technical viva and panel feedback. Ask one member to note the suggestions.</td></tr>
+</tbody>
+</table>
+<h3>Opening — speak after handing over the report</h3>
+<blockquote><p>“Good morning, respected panel members. We are Team <strong>[number]</strong>. Our team members are <strong>[actual names]</strong>, and our project title is <strong>[exact title on the signed report]</strong>. In the application, we call it StudyDesk. Our project helps computer science students find the right topic from a study question and prepare for it within the time they have. We’ll explain the problem, show how we evaluated our machine learning models, and then demonstrate the working application.”</p></blockquote>
+
+<h2 id="slides">2. Five slides and the spoken script</h2>
+<h3>Slide 1 — Problem and significance · 45 seconds</h3>
+<ul><li>Study material is spread across notes, PDFs and topic lists.</li><li>Students may remember the question and forget the topic name.</li><li>Limited time makes revision depth hard to choose.</li><li>Target users are undergraduate computer science students.</li></ul>
+<blockquote><p>“Imagine a student has fifteen minutes before a viva. They remember the question ‘How do I avoid dirty reads during a transaction?’ but may not remember that it belongs to Isolation Levels and Concurrency Anomalies. Even after finding the topic, they still have to decide which parts to read and what to practise. We address both decisions in one workflow: finding the relevant topic and choosing a realistic amount of material for the available time. The application covers Database Management Systems, Operating Systems, Computer Networks and Machine Learning.”</p></blockquote>
+
+<h3>Slide 2 — Solution and key features · 50 seconds</h3>
+<ul><li>Search by name, abbreviation or study question.</li><li>Select a topic and enter minutes or hours.</li><li>Read time-sized notes, examples and a Practice Set with a separate answer key.</li><li>Attach an optional PDF for page-cited excerpts.</li><li>Track completed and pending topics.</li></ul>
+<blockquote><p>“The user starts from Subjects or the dashboard. After choosing a topic, they enter their available time. A short session prioritizes definitions and key points. Longer sessions add fuller explanations, worked examples, related concepts and more practice. The reader shows a countdown, a Practice Set and a separate answer section. Marking a topic complete updates Progress. This workflow is useful for last-minute viva revision, lab preparation and planned exam revision.”</p></blockquote>
+<p><strong>If asked about PDF features.</strong> “A PDF attached to a timed plan adds topic-relevant passages. Standalone PDF Study organizes a document into page-wise notes and questions and supports charting some readable exercises.”</p>
+
+<h3>Slide 3 — Market survey · 45 seconds</h3>
+<div class="scroll"><table>
+<thead><tr><th>Product</th><th>Documented strengths and scope</th><th>StudyDesk’s focus</th></tr></thead>
+<tbody>
+<tr><td>Quizlet</td><td>Flashcards, adaptive practice and practice tests. Some Practice Tests features have access or subscription conditions. <a href="https://quizlet.com/features/study-modes">Study modes</a> · <a href="https://help.quizlet.com/hc/en-us/articles/25946589648013-Studying-with-Practice-Tests">Practice Tests</a></td><td>Built-in CS syllabus and a reading plan sized to the student’s session time.</td></tr>
+<tr><td>Google Gemini Notebook / NotebookLM</td><td>Source-based chat with citations and quizzes or flashcards from uploaded material. <a href="https://support.google.com/gemininotebook/answer/16179559">Source chat</a> · <a href="https://support.google.com/gemininotebook/answer/16958963">Quizzes and flashcards</a></td><td>Ready-to-use CS catalogue, local topic ranking and optional PDF upload.</td></tr>
+<tr><td>Anki</td><td>Card-based active recall and spaced repetition. <a href="https://docs.ankiweb.net/manual/background">Anki manual</a></td><td>One study session with explanations, examples, practice and tracked completion.</td></tr>
+</tbody></table></div>
+<blockquote><p>“We compared three approaches using their official documentation: flashcard practice, source-based study assistance and spaced repetition. StudyDesk targets a specific workflow. A CS student has a fixed amount of time, needs to identify the right syllabus topic, and wants notes and practice ready in one session.”</p></blockquote>
+
+<h3>Slide 4 — System architecture and workflow · 80 seconds</h3>
+<pre aria-label="High-level architecture diagram">Student browser → HTML / CSS / JavaScript + Jinja
+                              ↓
+                          Flask routes
+                              ↓
+  Topic search           Study planner          PDF processing
+  TF-IDF + classifier    Python rules           pypdf + NLP
+                              ↓
+             SQLite catalogue, plans and progress
+                              ↓
+               Notes, answers, timer and progress</pre>
+<blockquote><p>“The frontend uses HTML, CSS and JavaScript, and Jinja renders the pages. Flask handles browser requests. On Subjects, typing calls the suggestions endpoint. The search checks for direct catalogue matches and calls the trained ranker when there is no direct match. After the user chooses a topic and duration, the planner validates the budget, allocates time and selects material. SQLite stores the catalogue, plans and progress. The server saves the timer start, and JavaScript displays the countdown from the deadline, so refreshing preserves it.”</p></blockquote>
+<p><strong>Report workflow diagram</strong></p>
+<pre aria-label="End-to-end workflow diagram">Enter study query → Direct match or trained ranking
+→ Select topic and duration → Validate and allocate minutes
+→ Build notes and add optional PDF excerpts with page citations
+→ Save plan → Open timed reader → Questions and answers
+→ Mark topic complete → Updated Progress in SQLite</pre>
+
+<h3>Slide 5 — ML experiments and next steps · 80 seconds</h3>
+<p>Show <strong>245 topics, 979 labelled queries, 775 training queries and 204 held-out queries</strong>, then show the comparison below.</p>
+<table>
+<thead><tr><th>Model</th><th>Top-1</th><th>Top-3</th><th>Top-3 after cutoff</th></tr></thead>
+<tbody>
+<tr><td>TF-IDF notes baseline</td><td>50.98%</td><td>68.63%</td><td>—</td></tr>
+<tr><td><strong>Logistic Regression</strong></td><td><strong>69.61%</strong></td><td><strong>87.75%</strong></td><td><strong>81.86%</strong></td></tr>
+<tr><td>Decision Tree</td><td>67.16%</td><td>81.86%</td><td>76.47%</td></tr>
+<tr><td>Random Forest</td><td>70.10%</td><td>87.25%</td><td>74.02%</td></tr>
+</tbody></table>
+<blockquote><p>“We trained a binary relevance classifier. Each row pairs a study question with a candidate topic from the same subject. The question’s source topic has label one. The other candidates have label zero. We compare name similarity, notes similarity, character similarity and term coverage, then rank candidate scores. Logistic Regression gave the strongest Top-3 result after the search cutoff, so it became the default. The test questions come from our authored catalogue. Our next step is testing on independent student queries.”</p></blockquote>
+
+<h2 id="demo">3. Live demonstration — click by click</h2>
+<h3>1. Show the trained model first · 1 minute</h3>
+<ol><li>Open <strong>Subjects → ML</strong>. Set <strong>Unit → All units</strong> and <strong>Search model → Random Forest</strong>.</li><li>Type <code>separate categories with a maximum margin</code>.</li><li>Point to <strong>Support Vector Machines</strong> as the first result.</li><li>If time allows, run the same query with <strong>Decision Tree</strong>. The updated artifact also ranks <strong>Support Vector Machines</strong> first. Use the holdout table to compare the models across all questions.</li></ol>
+<blockquote><p>“I described the concept in ordinary language. The app measures how well my query matches each candidate topic and the trained model ranks the results. We use held-out queries to compare how reliably each model ranks the expected topic.”</p></blockquote>
+<p><strong>Backup search example.</strong> Under <strong>DBMS → Logistic Regression</strong>, type <code>avoid dirty reads during a transaction</code>. The expected first result is <strong>Isolation Levels and Concurrency Anomalies</strong>.</p>
+
+<h3>2. Compare timed notes for the same topic · 1 minute 30 seconds</h3>
+<ol><li>Search <code>kmeans</code> under ML, choose <strong>K Means Clustering → Select topic</strong>, enter <strong>5 Minutes</strong> and click <strong>Start Study</strong>.</li><li>Show the compact notes and countdown.</li><li>Open a <a href="http://127.0.0.1:8502/study/new?subject=ML&amp;topic=ml_kmeans">second K Means setup</a> and enter <strong>60 Minutes</strong>.</li><li>Show <strong>Related concepts</strong>, extra practice questions and the <strong>Answers</strong> section.</li></ol>
+<blockquote><p>“Both sessions contain the same topic. Five minutes produces a compact revision pack. Sixty minutes allows additional related explanations, examples and practice. The time budget controls the amount of content.”</p></blockquote>
+
+<h3>3. Save a study result · 40 seconds</h3>
+<ol><li>Tick <strong>Mark as complete</strong> in the 60-minute reader.</li><li>Open <strong>Study Plan → Progress</strong>. Show the completed topic and the earlier pending session.</li></ol>
+<blockquote><p>“The checkbox updates the saved topic status in SQLite. Progress shows completed and pending topics. Completion represents the student’s own study record.”</p></blockquote>
+
+<h3>4. Show PDF input and output · 1 minute 35 seconds</h3>
+<ol><li>Open <strong>Home → Study Material (PDF)</strong>.</li><li>Upload <a href="presentation-demo.pdf">presentation-demo.pdf</a> and choose <strong>Start PDF Notes</strong>.</li><li>Show the Full PDF Notes, practice questions and one chart. Point to the source values.</li></ol>
+<blockquote><p>“The app extracts PDF text and retains the source page number. Standalone PDF Study organizes that text into notes and practice. This synthetic handout has a readable frequency table. Our chart module extracts its values and draws a histogram, frequency polygon and ogive. The plotted values are shown for checking.”</p></blockquote>
+<p><strong>PDF relevance demo if asked.</strong> Attach the same file to a normal <strong>DBMS → BCNF</strong> timed plan. Show the BCNF excerpt and page 1 citation. This demonstrates TF-IDF and PDF relevance retrieval. Standalone chart generation uses its own data-parsing workflow.</p>
+
+<h2 id="viva">4. Technical viva study notes</h2>
+<h3>Dataset and exploratory analysis</h3>
+<table>
+<thead><tr><th>Subject</th><th>Topics</th><th>Units</th><th>Labelled queries</th></tr></thead>
+<tbody>
+<tr><td><a href="../data/dbms.json">DBMS</a></td><td>58</td><td>9</td><td>232</td></tr>
+<tr><td><a href="../data/os.json">Operating Systems</a></td><td>58</td><td>9</td><td>232</td></tr>
+<tr><td><a href="../data/cn.json">Computer Networks</a></td><td>63</td><td>14</td><td>252</td></tr>
+<tr><td><a href="../data/ml.json">Machine Learning</a></td><td>66</td><td>17</td><td>263</td></tr>
+<tr><td><strong>Total</strong></td><td>245</td><td>49</td><td>979</td></tr>
+</tbody></table>
+<blockquote><p>“Our dataset is the project’s authored catalogue. Coverage references include CMU and Database System Concepts for DBMS, Operating Systems: Three Easy Pieces for OS, Kurose and Ross and IETF for networking, and scikit-learn’s user guide for ML. Queries come from self-checks, practice questions and worked-example prompts. Duplicate prompts within each topic are removed. The source topic supplies the positive label.”</p></blockquote>
+<p><strong>EDA facts.</strong> Median query length is approximately 10 words per subject. Across the catalogue there are <strong>60,146 query–candidate pairs</strong> and 979 positive matches, about <strong>1.63%</strong>. This imbalance motivates balanced class weights and ranking-based metrics.</p>
+
+<h3>Preprocessing and features</h3>
+<table>
+<thead><tr><th>Feature</th><th>What it measures</th></tr></thead>
+<tbody>
+<tr><td><code>name_words</code></td><td>Word TF-IDF similarity to topic titles and aliases. Uses one- and two-word phrases.</td></tr>
+<tr><td><code>notes_words</code></td><td>Word TF-IDF similarity to summaries and key points, with English stop words removed.</td></tr>
+<tr><td><code>name_characters</code></td><td>Character TF-IDF similarity to titles and aliases using 3–5 character fragments. Helps with spelling and partial forms.</td></tr>
+<tr><td><code>notes_term_coverage</code></td><td>Fraction of analyzed query terms present in the topic notes.</td></tr>
+<tr><td><code>extended_notes_words</code> and <code>extended_notes_characters</code></td><td>Word and character similarity to the complete explanations plus summary and key points.</td></tr>
+<tr><td><code>explanation_words</code> and <code>explanation_characters</code></td><td>Best word and character match to a single authored explanation section.</td></tr>
+</tbody></table>
+<blockquote><p>“TF-IDF gives more weight to informative terms. For every query and candidate topic the feature extractor creates eight numeric values. The classifier turns those values into a relevance score and the app sorts the candidate topics.”</p></blockquote>
+
+<h3>Model training, testing and integration</h3>
+<p><strong>Prediction task.</strong> Given a study query and a candidate topic in the selected subject, the model scores whether the candidate is relevant. The question’s catalogue source topic supplies label 1. The remaining candidates in that subject receive label 0. The app sorts candidate topics by the score for label 1.</p>
+<div class="scroll"><table>
+<thead><tr><th>Model and training code</th><th>How it works and configured settings</th><th>Top-1</th><th>Top-3</th><th>Top-3 after cutoff</th></tr></thead>
+<tbody>
+<tr><td>TF-IDF notes baseline</td><td>Ranks candidates by the notes similarity feature alone. No trained classifier.</td><td>104/204 · 50.98%</td><td>140/204 · 68.63%</td><td>—</td></tr>
+<tr><td><strong>Logistic Regression</strong><br><a href="../smartstudy/train_topic_model.py">train_topic_model.py, line 56</a></td><td>Learns weights for the eight relevance features and converts their weighted combination into a relevance score. Uses balanced class weights. Default model. Cutoff 0.73.</td><td><strong>142/204 · 69.61%</strong></td><td><strong>179/204 · 87.75%</strong></td><td><strong>167/204 · 81.86%</strong></td></tr>
+<tr><td>Decision Tree<br><a href="../smartstudy/train_topic_model.py">train_topic_model.py, line 57</a></td><td>Learns threshold splits on features. Maximum depth 5, minimum 12 samples per leaf, balanced class weights, seed 42. Cutoff 0.85.</td><td>137/204 · 67.16%</td><td>167/204 · 81.86%</td><td>156/204 · 76.47%</td></tr>
+<tr><td>Random Forest<br><a href="../smartstudy/train_topic_model.py">train_topic_model.py, line 60</a></td><td>Averages relevance scores from 48 trees. Maximum depth 7, minimum 25 samples per leaf, square-root feature sampling, balanced class weights, seed 42. Cutoff 0.72.</td><td>143/204 · 70.10%</td><td>178/204 · 87.25%</td><td>151/204 · 74.02%</td></tr>
+</tbody></table></div>
+<p><strong>How to report accuracy.</strong> In this project use the name <em>Top-1 topic retrieval accuracy</em> for the first column. Top-3 measures whether the labelled topic appears within the first three results. The cutoff column also requires the labelled topic to pass its classifier’s score threshold. The artifact reports these ranking metrics. A precision, recall, F1 or ROC-AUC result would require a separate evaluation.</p>
+<p><strong>Training and evaluation sizes.</strong> The evaluation fit used 775 questions, giving 47,606 query–candidate pairs. The 204 held-out questions gave 12,540 pairs. The shipped models were refitted on all 979 questions and 60,146 pairs. Each query has one labelled positive candidate, so about 1.63% of all pairs are positive. A model that calls every pair irrelevant would get roughly 98.37% pair accuracy while failing the retrieval task. This is why the project measures query-level ranking.</p>
+<p><strong>What the evaluation covers.</strong> The test questions were held out by source topic and still come from the same authored catalogue. The search index contains the full syllabus, including candidate descriptions for held-out topics. These figures measure ranking on the known catalogue. We still need independent student queries to measure real-use performance. The direct name and alias search happens before the model, so the table evaluates the rankers themselves.</p>
+<div class="scroll"><table>
+<thead><tr><th>Panel question</th><th>Suggested answer</th></tr></thead>
+<tbody>
+<tr><td>Why Logistic Regression?</td><td>It learns simple weights for the eight features and returned the correct topic in the top three after the cutoff most often. It is the default.</td></tr>
+<tr><td>Why Decision Tree and Random Forest?</td><td>A Decision Tree learns threshold rules. Random Forest combines 48 trees and averages their scores. We tested whether nonlinear feature combinations improved ranking.</td></tr>
+<tr><td>How did you split the data?</td><td>By source topic within each subject, using seed 42. Questions from a held-out topic stayed together. The split gave 775 training queries and 204 held-out queries. Catalogue descriptions remained indexed as searchable candidates.</td></tr>
+<tr><td>What is Top-1 or Top-3?</td><td>Top-1 counts queries with the expected topic ranked first. Top-3 counts those with it among the first three.</td></tr>
+<tr><td>What is Top-3 after cutoff?</td><td>The expected topic must be in the first three and pass the model’s cutoff. Logistic Regression uses 0.73.</td></tr>
+<tr><td>What does 69.61% measure?</td><td>Top-1 retrieval on held-out catalogue-derived questions, 18.63 percentage points above the TF-IDF-only baseline. Independent student queries would measure performance on a more realistic audience.</td></tr>
+<tr><td>How is the model integrated?</td><td>The training script evaluates a holdout and refits the shipped models on all 979 questions. Flask uses the saved Joblib artifact for non-direct queries and filters low scoring candidates.</td></tr>
+<tr><td>Is K-Means a model used by the app?</td><td>K-Means is a catalogue topic students can study. The search rankers are Logistic Regression, Decision Tree and Random Forest. The PDF path uses TF-IDF, cosine similarity and conditional TruncatedSVD.</td></tr>
+</tbody></table></div>
+
+<h3>PDF NLP, charts and planner</h3>
+<p><strong>PDF relevance.</strong> pypdf extracts text page by page. The program cleans broken line formatting, splits text into sentences, and shortlists sentences with a meaningful topic name or alias. It creates TF-IDF vectors and computes cosine similarity. With enough candidates, TruncatedSVD fits a smaller latent space. The relevance score then combines 70% lexical and 30% latent similarity. A redundancy penalty reduces repeated material. Selected excerpts retain the source page and document order. Smaller candidate sets use lexical similarity.</p>
+<p><strong>PDF evaluation.</strong> TruncatedSVD is fitted to candidate sentences in each upload. The project tests PDF extraction, ranking behaviour and page citations. The classifier accuracy table above applies to catalogue topic search. A quantitative PDF relevance score would require a separately labelled set of correct excerpts.</p>
+<p><strong>Standalone PDF Study.</strong> The application organizes extracted text into lessons, definitions, examples, and practice. The chart parser recognizes supported table or observation patterns and plots the extracted values. Scanned pages can show visual previews. Searchable text and text-based questions require a text layer or OCR. Damaged or password-protected PDFs need a readable copy.</p>
+<p><strong>Planner.</strong> Python rules use selected topics, catalogue difficulty, dependencies and the available minutes. The dashboard supplies a neutral confidence value of three. Short sessions cover selected topics first. With enough time, selected blocks include extra related material and can be accompanied by separate prerequisite blocks. Total allocation stays within the time budget.</p>
+<p><strong>Software tests.</strong> The verified local run passed 76 automated tests across input validation, catalogue coverage, budgets, model switching, PDF extraction and citations, chart rendering, storage, and user workflows. The model ranking metrics come from the separate held-out query evaluation.</p>
+
+<h2 id="code">5. Code map — “show me where”</h2>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th>File and function</th></tr></thead>
+<tbody>
+<tr><td>Flask setup and profile selection</td><td><a href="../app.py">app.py</a>, <code>create_app()</code>, <code>load_profile()</code></td></tr>
+<tr><td>Session form and time selector</td><td><a href="../templates/session_form.html">templates/session_form.html</a>, <a href="../static/study.js">static/study.js</a> <code>setupStudyForm()</code></td></tr>
+<tr><td>Subjects model selector and search UI</td><td><a href="../templates/library.html">templates/library.html</a>, <a href="../app.py">app.py</a> <code>requested_topic_model()</code>, <code>topic_suggestions()</code></td></tr>
+<tr><td>Direct match and trained fallback</td><td><a href="../smartstudy/catalog.py">smartstudy/catalog.py</a>, <code>search_topics()</code></td></tr>
+<tr><td>Training data, split and metrics</td><td><a href="../smartstudy/train_topic_model.py">smartstudy/train_topic_model.py</a>, <code>labelled_queries()</code>, <code>fit_models()</code>, <code>ranking_metrics()</code></td></tr>
+<tr><td>Features and live scoring</td><td><a href="../smartstudy/topic_model.py">smartstudy/topic_model.py</a>, <code>topic_features()</code>, <code>rank_topics()</code></td></tr>
+<tr><td>Model artifact and evaluation output</td><td><a href="../smartstudy/topic_models.joblib">topic_models.joblib</a> · <a href="../smartstudy/topic_model.json">topic_model.json</a></td></tr>
+<tr><td>Create plan and allocate minutes</td><td><a href="../app.py">app.py</a> <code>create_plan()</code> → <a href="../smartstudy/planner.py">smartstudy/planner.py</a> <code>build_plan()</code></td></tr>
+<tr><td>PDF extraction, NLP and timed notes</td><td><a href="../smartstudy/notes.py">smartstudy/notes.py</a>, <code>extract_pdf()</code>, <code>_retrieve()</code>, <code>build_notes()</code></td></tr>
+<tr><td>Standalone PDF lessons and charts</td><td><a href="../app.py">app.py</a> <code>upload_pdf()</code> · <a href="../smartstudy/pdf_study.py">pdf_study.py</a> <code>build_pdf_lessons()</code> · <a href="../smartstudy/pdf_charts.py">pdf_charts.py</a> <code>build_pdf_charts()</code></td></tr>
+<tr><td>Reader, answers and timer</td><td><a href="../templates/reader.html">templates/reader.html</a> · <a href="../static/study.js">static/study.js</a> <code>setupTimer()</code></td></tr>
+<tr><td>Storage and progress</td><td><a href="../smartstudy/db.py">smartstudy/db.py</a>, <code>save_plan()</code>, <code>list_plan_progress()</code>, <code>set_topic_completed()</code> · <a href="../templates/history.html">history.html</a></td></tr>
+<tr><td>Local server launch</td><td><a href="../run_windows.bat">run_windows.bat</a> · <a href="../app.py">app.py</a> <code>main()</code></td></tr>
+</tbody></table></div>
+
+<h2 id="closing">6. Individual contributions, limitations and readiness</h2>
+<h3>Contribution line for each member</h3>
+<blockquote><p>“I’m <strong>[name]</strong>. I implemented <strong>[actual feature]</strong> in <strong>[module]</strong>. One issue I solved was <strong>[actual issue]</strong>. I verified it by <strong>[test or demo]</strong>.”</p></blockquote>
+<p>Fill in actual responsibilities. Possible areas include UI and session flow, dataset and evaluation, PDF processing, planner and SQLite, and testing. Each member should be able to trace an input through to the saved result.</p>
+<h3>Limitations and future scope</h3>
+<blockquote><p>“Our catalogue covers four CS subjects. Our ranking evaluation uses catalogue-derived questions, so we plan an evaluation with independent student queries. PDF extraction depends on document readability and automatic charts cover specific data formats. Future work includes OCR, a larger catalogue, and authenticated cloud deployment for shared access.”</p></blockquote>
+<h3>Deployment answer</h3>
+<blockquote><p>“The demo runs locally on our laptop. Flask serves the browser interface, SQLite stores study records, and the saved model artifact is loaded locally. GitHub hosts the source repository. Shared deployment would require authentication, production hosting and persistent storage.”</p></blockquote>
+<h3>Closing line</h3>
+<blockquote><p>“StudyDesk connects a student’s question to a syllabus topic and turns the available time into a practical study session. We demonstrated the trained ranker, time-based notes, PDF processing and saved progress. Thank you. We’re happy to explain any part of the implementation.”</p></blockquote>
+<h3>Presentation-day checklist</h3>
+<ul><li>Fill in team details and use the signed report’s exact title. Prepare the five slides and both diagrams.</li><li>Start the app before the slot. If restarting the verified demo from PowerShell, run <code>.venv\Scripts\python.exe app.py --port 8502</code> from the project root.</li><li>Keep the local app, GitHub repository, model results and demo PDF ready. Rehearse the model query and the 5-minute versus 60-minute comparison once.</li><li>Save a screenshot of the model’s first result and PDF chart as backups. If the panel will use GitHub to run the ML demo, sync the verified model build first.</li></ul>
+</main>
+</body>
+</html>
