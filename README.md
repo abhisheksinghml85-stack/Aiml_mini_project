@@ -224,4 +224,4 @@ Built-in notes and self-checks are original educational summaries. They are inte
 
 ## Contributors
 
-- [abhisheksinghml85-stack](https://github.com/abhisheksinghml85-stack)
+- [Abhishek](https://github.com/abhisheksinghml85-stack)
