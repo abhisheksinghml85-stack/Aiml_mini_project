@@ -173,6 +173,7 @@ On Home, click **Study Material (PDF)**, choose a file, and click **Start PDF No
 ## Data and persistence
 
 The app opens `var/smartstudy.sqlite3` on launch and creates it if needed. It applies additive bookmark and timer migrations to existing project databases.
+To back up study history, stop the app before copying this database file. Keep a copy of the `var` folder when updating the project.
 
 `smartstudy/db.py` contains additive, numbered schema migrations. Startup updates catalogue records and preserves saved plans and session history. SQL is parameterized, writes are transactional, and composite foreign keys prevent a plan item from referencing another subject's topic.
 
@@ -220,3 +221,7 @@ Topic references are recorded in each subject JSON file and shown in the app. Im
 - [pypdf text extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
 
 Built-in notes and self-checks are original educational summaries. They are intended for revision and should be checked against your course material when exact terminology or syllabus boundaries matter.
+
+## Contributors
+
+- [abhisheksinghml85-stack](https://github.com/abhisheksinghml85-stack)
