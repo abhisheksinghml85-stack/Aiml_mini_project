@@ -32,6 +32,7 @@ The launcher creates the project environment, installs the required packages on 
 Keep the launcher window open while using the app. Press **Ctrl+C** to stop it. If the browser does not open automatically, open **http://127.0.0.1:8501** after the server starts.
 
 Python is required. The launcher accepts Python 3.11–3.13 and prefers the tested Python 3.12. It binds the server to your own computer at `127.0.0.1:8501`.
+The `127.0.0.1` address is local to this computer and is not reachable from other devices on your network.
 
 ### Python runtime not found
 
