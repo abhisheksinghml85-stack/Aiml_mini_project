@@ -23,6 +23,7 @@ from smartstudy.notes import MAX_PDF_BYTES, MAX_PDF_PAGES, build_notes, extract_
 from smartstudy.pdf_study import build_pdf_lessons, pdf_reading_lessons
 from smartstudy.pdf_visuals import render_pdf_visuals
 from smartstudy.planner import MAX_STUDY_MINUTES, build_plan
+from smartstudy.topic_model import DEFAULT_TOPIC_MODEL, TOPIC_MODELS
 
 INDIA_TIME = ZoneInfo("Asia/Kolkata")
 TOPICS_PER_PAGE = 12
@@ -270,6 +271,10 @@ def create_app(database_path=None) -> Flask:
         session["subject"] = code
         return redirect(url_for("read_plan", plan_id=plan_id, study=1), code=303)
 
+    def requested_topic_model() -> str:
+        name = request.args.get("model", DEFAULT_TOPIC_MODEL)
+        return name if name in TOPIC_MODELS else DEFAULT_TOPIC_MODEL
+
     @app.get("/subjects")
     def library():
         subjects = subject_list()
@@ -278,7 +283,8 @@ def create_app(database_path=None) -> Flask:
         topics = db.topics(code, database)
         query = request.args.get("q", "").strip()
         unit = request.args.get("unit", "All units")
-        matches = search_topics(topics, query, unit)
+        search_model = requested_topic_model()
+        matches = search_topics(topics, query, unit, model=search_model)
         pages = max(1, (len(matches) + TOPICS_PER_PAGE - 1) // TOPICS_PER_PAGE)
         page = min(pages, max(1, request.args.get("page", 1, type=int)))
         start = (page - 1) * TOPICS_PER_PAGE
@@ -286,6 +292,7 @@ def create_app(database_path=None) -> Flask:
             "library.html", active="library", page_title="Subjects", subjects=subjects, subject=subject,
             topics=matches[start:start + TOPICS_PER_PAGE], units=list(dict.fromkeys(t["unit"] for t in topics)),
             query=query, unit=unit, page=page, pages=pages, count=len(matches),
+            search_model=search_model, search_models=TOPIC_MODELS,
         )
 
     @app.get("/api/subjects/<code>/suggestions")
@@ -295,7 +302,7 @@ def create_app(database_path=None) -> Flask:
         query = request.args.get("q", "").strip()[:120]
         if not query:
             return jsonify([])
-        matches = search_topics(db.topics(code, database), query)
+        matches = search_topics(db.topics(code, database), query, model=requested_topic_model())
         return jsonify([{key: topic[key] for key in ("name", "unit")} for topic in matches[:8]])
 
     @app.get("/subjects/<code>/<topic_id>")

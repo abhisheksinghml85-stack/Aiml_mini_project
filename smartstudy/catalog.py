@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from smartstudy.topic_model import DEFAULT_TOPIC_MODEL, rank_topics
+
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 SUBJECT_ORDER = ("DBMS", "OS", "CN", "ML")
 SEARCH_WORD = re.compile(r"[^\W_]+")
@@ -81,8 +83,10 @@ def validate_catalog(catalog: dict) -> None:
         visit(topic_id)
 
 
-def search_topics(topics: list[dict], query: str = "", unit: str = "All units") -> list[dict]:
-    """Match partial names, aliases and units, ranking the closest name first."""
+def search_topics(
+    topics: list[dict], query: str = "", unit: str = "All units", *, model: str = DEFAULT_TOPIC_MODEL,
+) -> list[dict]:
+    """Match names, aliases and units first, then try trained relevance ranking."""
     candidates = topics if unit == "All units" else [topic for topic in topics if topic["unit"] == unit]
     words = SEARCH_WORD.findall(query.casefold())
     if not words:
@@ -104,7 +108,9 @@ def search_topics(topics: list[dict], query: str = "", unit: str = "All units") 
         else:
             continue
         found.append((rank, topic))
-    return [topic for _, topic in sorted(found, key=lambda match: match[0])]
+    if found:
+        return [topic for _, topic in sorted(found, key=lambda match: match[0])]
+    return rank_topics(topics, query, unit, model)
 
 
 def related_topics(topics: list[dict], target: dict, selected_ids: set[str]) -> list[dict]:

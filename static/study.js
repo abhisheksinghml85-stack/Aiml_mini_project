@@ -28,6 +28,7 @@ window.addEventListener("pageshow", (event) => {
 function setupLibrarySearch(filter) {
   const input = filter.elements.q;
   const unit = filter.elements.unit;
+  const model = filter.elements.model;
   const field = filter.querySelector(".library-search");
   const popup = filter.querySelector("#library-suggestions");
   const results = popup.querySelector(".topic-options");
@@ -75,6 +76,7 @@ function setupLibrarySearch(filter) {
       const { signal } = controller;
       const url = new URL(filter.dataset.suggestionsUrl, window.location.href);
       url.searchParams.set("q", query);
+      url.searchParams.set("model", model.value);
       try {
         const response = await fetch(url, { signal });
         if (!response.ok) throw new Error("Suggestions unavailable");
@@ -87,6 +89,7 @@ function setupLibrarySearch(filter) {
   }
 
   input.addEventListener("input", scheduleSuggestions);
+  model.addEventListener("change", closeSuggestions);
   input.addEventListener("focus", () => {
     if (popup.hidden) scheduleSuggestions();
   });

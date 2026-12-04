@@ -1,8 +1,7 @@
 """Time-sized built-in notes and optional local PDF sentence retrieval.
 
-The ML/NLP step learns TF-IDF vocabulary/weights from the document and ranks
-sentences by cosine similarity to the selected topic. It is extractive retrieval,
-not a generative chatbot, trained mastery classifier, or verified fact checker.
+PDF retrieval combines TF-IDF word matches with a latent semantic model fitted
+to candidate sentences from the uploaded document.
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ import re
 from io import BytesIO
 
 from pypdf import PdfReader
+from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -169,10 +169,19 @@ def _retrieve(topic: dict, document: dict, point_limit: int, word_budget: int) -
             ngram_range=(1, 2), max_features=14_000, sublinear_tf=True,
         )
         vectors = vectorizer.fit_transform([query] + [row["text"] for row in candidates])
-        scores = cosine_similarity(vectors[0:1], vectors[1:]).ravel()
+        lexical_scores = cosine_similarity(vectors[0:1], vectors[1:]).ravel()
     except ValueError:
         return []
-    eligible = {index for index, score in enumerate(scores) if score >= 0.045}
+    eligible = {index for index, score in enumerate(lexical_scores) if score >= 0.045}
+    scores = lexical_scores
+    components = min(24, len(candidates) // 2, vectors.shape[1] - 1)
+    if len(eligible) > 1 and components >= 2:
+        model = TruncatedSVD(n_components=components, random_state=0)
+        sentence_embeddings = model.fit_transform(vectors[1:])
+        query_embedding = model.transform(vectors[0:1])
+        semantic_scores = cosine_similarity(query_embedding, sentence_embeddings).ravel()
+        scores = 0.70 * lexical_scores + 0.30 * semantic_scores
+
     chosen: list[int] = []
     used_words = 0
     while eligible and len(chosen) < point_limit:

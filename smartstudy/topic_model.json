@@ -1,0 +1,41 @@
+{
+  "default_model": "logistic_regression",
+  "features": [
+    "name_words",
+    "notes_words",
+    "name_characters",
+    "notes_term_coverage"
+  ],
+  "catalogue_topics": 245,
+  "training_queries": 775,
+  "held_out_queries": 204,
+  "fitted_queries": 979,
+  "fitted_pairs": 60146,
+  "score_cutoffs": {
+    "logistic_regression": 0.73,
+    "decision_tree": 0.85,
+    "random_forest": 0.72
+  },
+  "holdout_metrics": {
+    "tfidf_notes": {
+      "top_1": 0.5098,
+      "top_3": 0.6863,
+      "top_3_at_cutoff": 0.6863
+    },
+    "logistic_regression": {
+      "top_1": 0.6225,
+      "top_3": 0.7794,
+      "top_3_at_cutoff": 0.7304
+    },
+    "decision_tree": {
+      "top_1": 0.5441,
+      "top_3": 0.7353,
+      "top_3_at_cutoff": 0.6618
+    },
+    "random_forest": {
+      "top_1": 0.5882,
+      "top_3": 0.7598,
+      "top_3_at_cutoff": 0.6618
+    }
+  }
+}

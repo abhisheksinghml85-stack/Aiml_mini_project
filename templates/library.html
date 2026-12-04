@@ -6,7 +6,7 @@
 </header>
 {% if not important %}
 <nav class="tabs" aria-label="Subjects">
-  {% for course in subjects %}<a href="{{ url_for('library', subject=course.subject_code) }}"{% if course.subject_code == subject.subject_code %} aria-current="page"{% endif %}>{{ course.subject_code }}</a>{% endfor %}
+  {% for course in subjects %}<a href="{{ url_for('library', subject=course.subject_code, model=search_model) }}"{% if course.subject_code == subject.subject_code %} aria-current="page"{% endif %}>{{ course.subject_code }}</a>{% endfor %}
 </nav>
 <section class="panel filter-panel">
   <h2>{{ subject.name }}</h2>
@@ -14,7 +14,7 @@
     <input type="hidden" name="subject" value="{{ subject.subject_code }}">
     <div class="library-search">
       <label for="library-query">Search topics</label>
-      <input id="library-query" type="search" name="q" value="{{ query }}" placeholder="Name or abbreviation" autocomplete="off" aria-controls="library-suggestions">
+      <input id="library-query" type="search" name="q" value="{{ query }}" placeholder="Topic name or study question" autocomplete="off" aria-controls="library-suggestions">
       <div id="library-suggestions" class="topic-popup" role="group" aria-label="Topic suggestions" hidden>
         <div class="topic-options"></div>
         <p class="muted library-suggestion-status" role="status" hidden></p>
@@ -23,6 +23,11 @@
     <label>Unit<select name="unit">
       <option>All units</option>
       {% for choice in units %}<option {% if unit == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
+    </select></label>
+    <label>Search model<select name="model">
+      {% for value, label in search_models.items() %}
+      <option value="{{ value }}"{% if value == search_model %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
     </select></label>
     <button class="button primary" type="submit">Search</button>
   </form>
@@ -51,9 +56,9 @@
 </div>
 {% if pages is defined and pages > 1 %}
 <nav class="pagination" aria-label="Topic pages">
-  {% if page > 1 %}<a class="button secondary" href="{{ url_for('library', subject=subject.subject_code, q=query, unit=unit, page=page-1) }}">Previous</a>{% endif %}
+  {% if page > 1 %}<a class="button secondary" href="{{ url_for('library', subject=subject.subject_code, q=query, unit=unit, model=search_model, page=page-1) }}">Previous</a>{% endif %}
   <span>Page {{ page }} of {{ pages }}</span>
-  {% if page < pages %}<a class="button secondary" href="{{ url_for('library', subject=subject.subject_code, q=query, unit=unit, page=page+1) }}">Next</a>{% endif %}
+  {% if page < pages %}<a class="button secondary" href="{{ url_for('library', subject=subject.subject_code, q=query, unit=unit, model=search_model, page=page+1) }}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

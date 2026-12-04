@@ -179,6 +179,28 @@ class NotesTests(unittest.TestCase):
         self.assertIn("No sufficiently close", notes["notice"])
         self.assertTrue(all(point["page"] is None for point in notes["bullets"]))
 
+    def test_pdf_semantic_model_changes_the_top_cited_excerpt(self):
+        self.topic["aliases"] = []
+        self.topic["summary"] = "Normalization reduces redundancy and update anomalies."
+        sentences = [
+            "Normalization reduces duplication and decomposition of relations prevents anomalies.",
+            "Normalization prevents update anomalies through functional dependencies.",
+            "Normalization guides relation decomposition and reduces duplicated records.",
+            "Normalization organizes relations through functional dependencies and decomposition.",
+            "Normalization of grayscale measurements improves contrast and exposure.",
+            "Normalization standardizes numerical measurements for grayscale imaging.",
+        ]
+        document = {"pages": [
+            {"page": page, "text": sentence}
+            for page, sentence in enumerate(sentences, start=1)
+        ]}
+
+        notes = build_notes(self.topic, 1, 2, document)
+
+        # Word overlap alone prefers page 2. The fitted model promotes page 1.
+        excerpts = [point for point in notes["bullets"] if point["source"] == "Uploaded PDF"]
+        self.assertEqual(excerpts, [{"text": sentences[0], "page": 1, "source": "Uploaded PDF"}])
+
     def test_pdf_repeated_sentences_are_not_repeated(self):
         sentence = "Normalization reduces redundancy and prevents update anomalies in relational databases."
         document = {"filename": "copy.pdf", "pages": [{"page": 1, "text": f"{sentence} {sentence}"}, {"page": 2, "text": sentence}]}

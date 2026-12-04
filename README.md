@@ -71,11 +71,11 @@ Internet is needed for the first dependency installation. The installed app, bui
 ## What works
 
 - Four subject catalogues, stored in SQLite and seeded from editable JSON data files.
-- Search by topic name, unit or abbreviation. Select up to twelve topics for one plan.
+- Search by topic name, unit, abbreviation or a study question. Select up to twelve topics for one plan.
 - A study-time budget in minutes or hours. Fractional hours are rounded to the nearest minute.
 - Prerequisite refreshers in longer plans where time allows. Quick reviews cover the selected topics directly.
 - Time-sized notes with key ideas, explanations and practice as time allows.
-- Optional PDF sentence retrieval using scikit-learn TF-IDF and cosine similarity.
+- Optional PDF sentence retrieval using TF-IDF and a locally fitted latent semantic model.
 - Page citations for PDF excerpts, with a clear distinction between uploaded excerpts and built-in support.
 - Session progress with completed and pending topics, plus a confirmed option to delete a saved session.
 - Profiles with their own study history and important-topic bookmarks. Filter plans and notes by subject.
@@ -106,16 +106,39 @@ Open **Subjects** for the full catalogue notes before creating a plan.
 
 ## The ML and planning explanation
 
-### PDF relevance uses basic NLP
+### Supervised topic search
+
+In **Subjects → ML**, choose **Random Forest** in **Search model** and try `separate categories with a maximum margin`. The model ranks **Support Vector Machines** first. You can run the same search with Decision Tree or Logistic Regression. The selected model runs for queries without a direct name, alias, or unit match.
+
+Each training row pairs a study question with a candidate topic from the same subject. The topic that supplied the question gets label 1 and the others get label 0. The four inputs measure word and character similarity to the topic name and aliases, word similarity to the notes, and how many query terms appear in the notes. Logistic Regression learns weights for the inputs. Decision Tree learns threshold rules. Random Forest trains 48 trees on resampled training rows, considers random subsets of features at each split, and averages the trees' relevance scores.
+
+The evaluation used 775 training questions and 204 held-out catalogue questions. Every question from a held-out source topic stayed out of the evaluation model's training set. All topics remained searchable so the models could rank the same candidates.
+
+| Model | Top 1 | Top 3 | Top 3 after search cutoff |
+| --- | ---: | ---: | ---: |
+| TF-IDF baseline | 51.0% | 68.6% | — |
+| Logistic Regression | 62.3% | 77.9% | 73.0% |
+| Decision Tree | 54.4% | 73.5% | 66.2% |
+| Random Forest | 58.8% | 76.0% | 66.2% |
+
+Logistic Regression is the default because it gave the highest top-1 result. The shipped models were refitted on all 979 labelled questions covering 245 topics. The table measures catalogue questions. Real student queries may perform differently. [Training results](smartstudy/topic_model.json)
+
+To retrain after editing the catalogue, run the command below with the app's Python environment and restart the app. Training uses the bundled data and runs locally.
+
+```bash
+python -m smartstudy.train_topic_model
+```
+
+### PDF relevance uses latent semantic analysis
 
 1. pypdf reads selectable text and keeps its PDF page numbers.
 2. Candidate sentences must contain a meaningful topic name or alias.
 3. `TfidfVectorizer` learns vocabulary and word importance from the query and candidate sentences.
-4. Cosine similarity ranks sentences by topic relevance.
-5. A small redundancy penalty avoids repeatedly selecting the same idea.
-6. The time budget controls how many excerpts and supporting points are shown.
+4. When there are enough candidate sentences, scikit-learn's `TruncatedSVD` fits a latent semantic analysis (LSA) model to the sentence vectors. Cosine similarity in the learned space contributes to the ranking alongside direct word matches. Short inputs use TF-IDF similarity alone.
+5. A minimum direct-match score and a redundancy penalty keep excerpts focused on the selected topic and reduce repetition.
+6. The time budget controls how many excerpts and supporting points are shown, and each excerpt keeps its original page number.
 
-This is document-specific, unsupervised text retrieval. It is not a generative language model or a supervised predictor of student performance. There is no external API key, cloud inference call, pretrained model download or invented accuracy figure.
+This unsupervised model fits locally during PDF-based study plan generation using text from the upload. It requires no API key or pretrained model download.
 
 Without a PDF, the app selects from original built-in topic notes. PDF retrieval can miss diagrams, formulas, synonyms and surrounding context. A similarity score is not a fact-check or a confidence score about truth.
 

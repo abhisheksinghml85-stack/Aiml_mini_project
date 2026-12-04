@@ -65,7 +65,7 @@ New notes carry `content_version=3`, while the application version is 2.1.0. Exi
 
 ## ML and scheduling decisions
 
-The genuine NLP component is document-specific TF-IDF feature extraction and cosine-similarity sentence retrieval. It learns a vocabulary and inverse-document-frequency weights from the available text, ranks topic-relevant sentences, removes highly redundant excerpts and retains page citations. It does not generate new factual answers or predict student mastery.
+Subject search compares Logistic Regression, Decision Tree, and Random Forest trained on question–topic pairs from the catalogue. The search model ranks candidate topics within the selected subject. PDF retrieval fits document-specific TF-IDF features and uses latent semantic analysis when enough excerpts match the topic. It ranks original sentences, removes highly redundant excerpts, and retains page citations. [Training results](../smartstudy/topic_model.json)
 
 Scheduling uses an explicit confidence/difficulty formula, a prerequisite graph and bounded whole-minute allocation. It does not pretend that a missing quiz score equals zero. Since the revised user inputs omit quiz marks, the earlier synopsis formula that required quiz scores was not applied with invented values.
 

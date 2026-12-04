@@ -18,7 +18,7 @@ Outputs: study sequence, har topic ka allocated time, useful notes with explanat
 
 ### 3 Technology
 
-Frontend HTML, CSS aur JavaScript mein hai. Flask Python routes handle karta hai. SQLite catalogue, bookmarks aur study history store karta hai. pypdf PDF text read karta hai. scikit-learn ka TF-IDF aur cosine similarity PDF se topic-relevant sentences choose karte hain.
+Frontend HTML, CSS aur JavaScript mein hai. Flask Python routes handle karta hai. SQLite catalogue, bookmarks aur study history store karta hai. pypdf PDF text read karta hai. scikit-learn se Logistic Regression, Decision Tree aur Random Forest train kiye hain. Subjects page par ye models study question ke liye topics rank karte hain.
 
 ### 4 Main algorithm
 
@@ -26,7 +26,7 @@ Selected topic ka confidence low ho to uski study need zyada hoti hai. Configure
 
 ### 5 Live demonstration
 
-1. DBMS select karo. Topic search mein Normalization ya Functional Dependencies type karo.
+1. **Subjects → ML** kholo. **Search model** mein **Random Forest** select karo aur `separate categories with a maximum margin` search karo. **Support Vector Machines** pehla result hai. Same query par Decision Tree select karke dekho ki ranking kaise badalti hai. Phir study plan ke demo ke liye DBMS mein Normalization ya Functional Dependencies select karo.
 2. Confidence 2/5 aur time 45 minutes set karo. Agar fundamentals pehle se aate hain, prerequisite familiarity checkbox choose karo; otherwise refresher order dikhane ke liye unchecked rakho.
 3. PDF ke bina plan generate karo. Explain karo ki built-in notes se feature independently kaam karta hai.
 4. Schedule mein order aur minute total dikhao. Short notes open karke definition, concept explanation, worked steps, common mistakes aur practice-answer reveal dikhao. Reading estimate sirf estimate hai; example solve karna extra time le sakta hai.
@@ -38,13 +38,13 @@ Selected topic ka confidence low ho to uski study need zyada hoti hai. Configure
 
 ### 6 Limitations and future work
 
-Confidence self-reported hai. Topic coverage broad hai, har university ka exact syllabus nahi. Time estimates configurable demo values hain. Scanned PDF ke liye OCR chahiye. TF-IDF keywords aur term weights use karta hai; full semantic understanding ya fact-checking nahi karta. Future work mein teacher-reviewed question bank, actual assessment data, OCR aur supervised models add kiye ja sakte hain.
+Confidence self-reported hai. Topic coverage broad hai, har university ka exact syllabus nahi. Time estimates configurable demo values hain. Scanned PDF ke liye OCR chahiye. Search ke scores catalogue questions se measure hue hain. Real student searches ki evaluation abhi baaki hai.
 
 ## Common viva questions
 
 ### ML kahan use hua hai?
 
-Optional PDF text retrieval mein. TF-IDF text ko numeric vectors mein convert karta hai, aur cosine similarity selected topic ke relevant sentences rank karti hai. Ye unsupervised NLP pipeline hai.
+Subjects search mein supervised ML use hota hai. Har candidate topic ke liye model ko chaar numbers milte hain. Topic name aur aliases se word match aur character match, notes se word match, aur notes mein query ke kitne terms milte hain. Model in numbers se relevance score deta hai. Optional PDF retrieval mein TF-IDF aur latent semantic analysis bhi use hote hain.
 
 ### TF-IDF ka matlab kya hai?
 
@@ -56,11 +56,17 @@ Do numeric vectors ki direction. Topic query aur sentence ka representation simi
 
 ### Training data kahan hai?
 
-Is version mein labelled student-performance dataset nahi hai. PDF ke candidate sentences aur topic query se vocabulary aur IDF weights fit hote hain. Built-in notes ke liye labelled training ki zarurat nahi. Isliye classification accuracy ka claim nahi karte.
+Catalogue ke 245 topics se 979 questions mile. Har question ko usi subject ke topics ke saath pair kiya. Jis topic ka question tha, us pair ka label 1 tha. Baaki pairs ka label 0 tha. Comparison ke liye training mein 775 questions aur test mein 204 questions the. Ek source topic ke saare questions ek hi split mein rakhe. Final saved models ko saare 979 questions par dobara train kiya.
 
-### Decision Tree ya Random Forest kyun nahi?
+### Teen models kaise kaam karte hain?
 
-User ka current requirement confidence aur time se notes/schedule banana hai. Reliable measured labels ke bina performance classifier train karna misleading hota. Isliye actual requirement ke liye simple text retrieval aur explainable scheduling choose kiya. Synopsis reference tha, fixed final scope nahi.
+- **Logistic Regression** har input ka weight seekhti hai aur unko combine karke topic ka score banati hai.
+- **Decision Tree** yes/no conditions seekhta hai, jaise notes ka word match ek threshold se upar hai. Har branch agle question ya final score tak le jaati hai.
+- **Random Forest** aise 48 trees train karta hai. Har tree training rows ke resampled set se seekhta hai aur har split par features ka random subset consider karta hai. App sab trees ke scores ka average lekar topics rank karta hai.
+
+### Kaunsa model best perform karta hai?
+
+204 test questions mein Logistic Regression ne labelled topic ko 62.3% baar pehle rank par rakha, Random Forest ne 58.8% baar, aur Decision Tree ne 54.4% baar. TF-IDF baseline 51.0% tha. Isliye Logistic Regression default hai aur teenon models Subjects page par try kar sakte ho. [Evaluation results](../smartstudy/topic_model.json)
 
 ### Confidence score kya hai?
 
@@ -116,7 +122,7 @@ Input validation, prerequisite ordering, cycles, budget limits, PDF extraction a
 
 ## Code ko explain karne ka order
 
-`app.py` se input flow dikhana. Phir `catalog.py` se topic data, `planner.py` se schedule, `notes.py` se TF-IDF retrieval, aur `db.py` se saving explain karna. `exports.py` downloaded study pack banata hai. Har file ka clear role hai, isliye presentation mein poora application ek saath explain karne ki zarurat nahi.
+`app.py` se input flow dikhana. `train_topic_model.py` mein question labels, train/test split aur teen models ki training dikhao. `topic_model.py` mein features aur saved model se ranking dikhao. `planner.py` schedule banata hai, `notes.py` PDF excerpts rank karta hai aur `db.py` study sessions save karta hai.
 
 ## Claims jo presentation mein nahi karne
 

@@ -14,6 +14,7 @@ from werkzeug.datastructures import MultiDict
 
 from app import create_app
 from smartstudy import db
+from smartstudy.topic_model import rank_topics
 from test_engine import pdf_bytes
 
 
@@ -167,6 +168,37 @@ class StudyDeskTests(TestCase):
         selected = self.client.get("/subjects", query_string={"subject": "ML", "q": expected["name"], "unit": expected["unit"]})
         self.assertIn(b"K Means Clustering", selected.data)
         self.assertNotIn(b"Introduction to Machine Learning", selected.data)
+
+    def test_subject_search_uses_the_trained_model_for_a_plain_language_query(self):
+        query = "avoid dirty reads during a transaction"
+        expected = "Isolation Levels and Concurrency Anomalies"
+        response = self.client.get("/api/subjects/DBMS/suggestions", query_string={"q": query})
+        self.assertEqual(response.json[0]["name"], expected)
+
+        library = self.client.get("/subjects", query_string={"subject": "DBMS", "q": query})
+        self.assertIn(expected.encode(), library.data)
+        filtered = self.client.get("/subjects", query_string={"subject": "DBMS", "q": query, "unit": "Foundations"})
+        self.assertNotIn(expected.encode(), filtered.data)
+
+        unrelated = self.client.get("/api/subjects/DBMS/suggestions", query_string={"q": "how to make tomato soup"})
+        self.assertEqual(unrelated.json, [])
+
+    def test_subject_search_switches_between_trained_models(self):
+        query = "separate categories with a maximum margin"
+        forest_params = {"q": query, "model": "random_forest"}
+        forest = self.client.get("/api/subjects/ML/suggestions", query_string=forest_params)
+        self.assertEqual(forest.json[0]["name"], "Support Vector Machines")
+
+        with patch("smartstudy.catalog.rank_topics", wraps=rank_topics) as rank:
+            tree = self.client.get("/api/subjects/DBMS/suggestions", query_string={
+                "q": "avoid dirty reads during a transaction", "model": "decision_tree",
+            })
+            self.assertEqual(rank.call_args.args[-1], "decision_tree")
+        self.assertEqual(tree.json[0]["name"], "Isolation Levels and Concurrency Anomalies")
+
+        library = self.client.get("/subjects", query_string={"subject": "ML", **forest_params})
+        self.assertIn(b'<option value="random_forest" selected>Random Forest</option>', library.data)
+        self.assertIn(b"Support Vector Machines", library.data)
 
     def test_invalid_time_and_wrong_subject_are_rejected_without_saving(self):
         response = self.submit_plan(time_value="0")
